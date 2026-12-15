@@ -1,0 +1,35 @@
+# Outputs and the private pre-cleanup copy
+/dist/
+/.maintenance/
+/docs/reference/
+/.artifacts/*
+# Keep the Windows update launcher and its two scripts, never its release files.
+!/.artifacts/Cap-nhat-backend.bat
+!/.artifacts/backend_update.py
+!/.artifacts/backend_vps.py
+*.bkr
+*.sqlite3*
+*.pem
+*.pfx
+*.key
+*.bak
+secret
+setup.txt
+license.dat
+device.dat
+stop.request
+*.log
+.env
+.env.*
+!.env.example
+
+# Python, Node and browser tests
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+test-results/
+playwright-report/
+Thumbs.db
+.DS_Store

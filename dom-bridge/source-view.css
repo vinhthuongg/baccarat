@@ -1,0 +1,36 @@
+:root[data-dom-bridge-scrollbar-hidden],
+:root[data-dom-bridge-scrollbar-hidden] body {
+  scrollbar-width: none !important;
+}
+
+:root[data-dom-bridge-scrollbar-hidden]::-webkit-scrollbar,
+:root[data-dom-bridge-scrollbar-hidden] body::-webkit-scrollbar {
+  display: none !important;
+}
+
+.game_main[data-dom-bridge-table-hidden],
+:root[data-dom-bridge-chrome-hidden] :is(
+  #countdown, .progress_bg, #goHome2, .menu-top, .chat, #gameMessage, .mc_menu-message,
+  .menu-popup, .chat-button__dropdown, .setting-lang__list, .setting-sound__list,
+  .setting-menu__list, .toast, .tooltip
+) {
+  clip-path: inset(50%) !important;
+}
+
+/* Keep modal surfaces and backdrops in the native hit path. */
+:root[data-dom-bridge-chrome-hidden] :is(
+  dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"],
+  .popup, .modal, .dialog, .modal-backdrop, .modal-overlay, .popup-overlay,
+  .dialog-backdrop, .dialog-overlay
+) {
+  opacity: 0 !important;
+}
+
+:root[data-dom-bridge-chrome-hidden] dialog[open]::backdrop {
+  opacity: 0 !important;
+}
+
+:root[data-dom-bridge-chrome-hidden] [popover]:popover-open:not([data-baccarat-video-only]),
+:root[data-dom-bridge-chrome-hidden] [popover]:popover-open:not([data-baccarat-video-only])::backdrop {
+  opacity: 0 !important;
+}

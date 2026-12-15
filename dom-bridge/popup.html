@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>Đồng bộ bàn Baccarat</title>
+  <style>
+    :root {color-scheme:light dark;font:14px/1.45 system-ui,sans-serif}
+    body {width:320px;max-width:calc(100vw - 32px);margin:16px}
+    h1 {font-size:17px;margin:0 0 8px}
+    p {margin:0 0 12px}
+    button {display:block;width:100%;box-sizing:border-box;padding:8px 12px;border-radius:7px;border:1px solid #8888;font:inherit;text-align:start;overflow-wrap:anywhere;cursor:pointer}
+    button:enabled:hover {border-color:#2885d6}
+    button:focus-visible {outline:2px solid #2885d6;outline-offset:1px}
+    [hidden] {display:none !important}
+    button:disabled {cursor:wait}
+    #choices {display:grid;gap:6px}
+    body > button {margin-top:8px}
+    #retry {margin-top:12px;background:#1469b1;color:white;font-weight:600}
+    #retry:disabled {opacity:.6}
+    #source-bet {margin:12px 0;padding:10px}
+    #source-bet p {margin:8px 0 0}
+    #source-bet select {margin:0 0 8px;font:inherit}
+  </style>
+  <script defer src="popup.js"></script>
+</head>
+<body>
+  <h1>Đồng bộ bàn Baccarat</h1>
+  <p id="status" role="status">Đang tìm dữ liệu bàn trong tab này…</p>
+  <div id="choices"></div>
+  <button type="button" id="video-only" aria-pressed="false" hidden>Chỉ hiện video</button>
+  <button type="button" id="source-view" aria-pressed="false" hidden>Ẩn bố cục bàn nguồn</button>
+  <fieldset id="source-bet" hidden>
+    <legend>Tự bấm cửa trên sảnh nguồn</legend>
+    <label for="source-bet-mode">Cửa cược</label>
+    <select id="source-bet-mode">
+      <option value="random">Ngẫu nhiên Tay con hoặc Nhà cái</option>
+      <option value="player">Tay con</option>
+      <option value="banker">Nhà cái</option>
+    </select>
+    <button type="button" id="source-bet-toggle" aria-pressed="false">Bật tự bấm</button>
+    <p>Mỗi ván bấm tối đa 3 lần cùng một cửa bằng chip bạn đang chọn. Nếu sảnh yêu cầu xác nhận, hiện bố cục bàn rồi xác nhận trên sảnh.</p>
+    <p id="source-bet-status" role="status"></p>
+  </fieldset>
+  <button type="button" id="retry" disabled>Tìm lại</button>
+  <button type="button" id="export">Tải thông báo và định dạng (JSON)</button>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>{{ title }} · Baccarat</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/portal.css">
+  <script defer src="/portal.js"></script>
+</head>
+<body class="{% if auth_page %}auth{% endif %}">
+{% if not auth_page %}
+<aside>
+  {% include "brand.html" %}
+  <nav aria-label="Điều hướng">
+    <a href="/" {% if tab == "keys" %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24"><path d="M14 12a6 6 0 1 0-2-2L3 19v3h4v-3h3v-3z"/><circle cx="17" cy="7" r="1"/></svg>Quản lý key</a>
+    {% if user.is_superuser %}
+    <a href="/accounts/" {% if tab == "accounts" %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2q0-4 7-4t7 4v2M16 4a4 4 0 0 1 0 8m2 3q4 1 4 5"/></svg>Tài khoản</a>
+    {% endif %}
+    <a href="/activity/" {% if tab == "activity" %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24"><path d="M3 5v5h5M3 10a9 9 0 1 1 1 7M12 7v5l3 2"/></svg>Nhật ký</a>
+  </nav>
+  <section class="user">
+    <span class="avatar">{{ user.username|first|upper }}</span>
+    <div><strong>{{ user.username }}</strong><small>{% if user.is_superuser %}Admin tổng{% else %}Admin cấp key{% endif %}</small></div>
+    <details><summary aria-label="Tùy chọn tài khoản">•••</summary>
+      <div><b>{{ user.username }}</b><a href="/password/">Đổi mật khẩu</a><form action="/logout/" method="post">{% csrf_token %}<button>Đăng xuất</button></form></div>
+    </details>
+  </section>
+</aside>
+{% endif %}
+<main>
+  {% for item in messages %}<div role="status" class="notice {{ item.tags }}">{{ item }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

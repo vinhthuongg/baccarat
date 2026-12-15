@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card auth-card">
+  {% include "brand.html" %}
+  <h1>{{ title }}</h1>
+  {% if error %}<div class="notice error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="stack">
+    {% csrf_token %}
+    {% if name or change %}
+      <p>Tài khoản <strong>{{ name|default:user.username }}</strong></p>
+      {% if name %}
+        <div id="code">
+          <label>Mã thiết lập<input type="password" name="token" required autocomplete="off" value="{{ request.POST.token }}"></label>
+          {% if name == "superadmin" %}<small>Mã có hiệu lực 30 phút. {% if local %}Nhấp đúp vào mo-quan-ly-key.bat để tự điền mã.{% endif %}</small>{% else %}<small>Mở liên kết do admin tổng cung cấp để tự điền mã.</small>{% endif %}
+        </div>
+      {% else %}
+        <label>Mật khẩu hiện tại<input type="password" name="old_password" autocomplete="current-password" required></label>
+      {% endif %}
+      <label>Mật khẩu mới<input type="password" name="new_password1" minlength="15" required autocomplete="new-password"></label>
+      <small>Dùng ít nhất 15 ký tự, tránh dùng tên tài khoản hoặc chỉ dùng số.</small>
+      <label>Nhập lại mật khẩu<input type="password" name="new_password2" minlength="15" required autocomplete="new-password"></label>
+    {% else %}
+      <label>Tên đăng nhập<input name="username" required autocomplete="username" autofocus maxlength="32" autocapitalize="none"></label>
+      <label>Mật khẩu<input type="password" name="password" required autocomplete="current-password"></label>
+    {% endif %}
+    <button class="primary">{% if name or change %}Lưu mật khẩu{% else %}Đăng nhập{% endif %}</button>
+    {% if change %}<a href="/">Quay lại</a>{% endif %}
+  </form>
+</section>
+{% endblock %}

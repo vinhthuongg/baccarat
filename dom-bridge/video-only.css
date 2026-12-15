@@ -1,0 +1,17 @@
+[data-baccarat-video-only]:popover-open {
+  position: fixed !important;
+  inset: 0 !important;
+  box-sizing: border-box !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  transform: none !important;
+  background: black !important;
+  object-fit: cover !important;
+}
+[data-baccarat-video-only]:popover-open::backdrop { background: black !important; }

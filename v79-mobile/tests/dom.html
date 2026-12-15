@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<base href="../">
+<title>Kiểm tra DOM mẫu C05</title>
+<link rel="icon" href="media/ui/icon-vip.png">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/table.css?v=16">
+<style>
+  #source { position: fixed; left: -900px; top: 0; width: 430px }
+  #source .bet-item, .poker_card, .icon_win, .road-icon { display: block; width: 48px; height: 24px }
+  #report { position:fixed; bottom:0; left:0; z-index:10; background:#152438; color:white; font:14px monospace }
+</style>
+<div id="source">
+  <div class="number-table">C05  #67</div>
+  <div class="number-shoe">28676</div>
+  <div class="info_table_money">10 - 1M</div>
+  <div class="progress"><div class="progress__title">17</div></div>
+  <div class="gaming_zone">
+    <div class="zone_bet_top">
+      <div class="bet-item"></div><div class="bet-item"></div><div class="bet-item"></div>
+      <div class="bet-item"></div><div class="bet-item"></div>
+    </div>
+    <div class="zone_bet_bottom">
+      <div class="zone_bet_player bet-item">
+        <div class="info_money"><span>52.4K</span></div>
+        <div class="info_people"><span>45</span></div>
+        <div class="info-bar__number">62%</div>
+      </div>
+      <div class="zone_bet_banker bet-item" style="display:none"><div class="info_money"><span>9999</span></div></div>
+      <div class="zone_bet_banker bet-item"><div class="info_money"><span>27.1K</span></div></div>
+      <div class="zone_bet_tie bet-item bet-item--close"></div>
+    </div>
+  </div>
+  <div class="zone_result">
+    <div class="result_left">
+      <div class="result_left__hand-value">9</div><div class="icon_win"></div>
+      <div class="result_poker"><div class="poker_card s09"></div><div class="poker_card">Q♥</div></div>
+    </div>
+    <div class="result_right">
+      <div class="result_right__hand-value">5</div>
+    </div>
+    <div class="result_poker"><div class="poker_card h05"></div><div class="poker_card card_back s10"></div></div>
+  </div>
+  <div class="zone_statistics">
+    <div><b class="info-card__upper-half">B</b><i class="info-card__lower-half">33</i></div>
+    <div><b class="info-card__upper-half">P</b><i class="info-card__lower-half">28</i></div>
+    <div><b class="info-card__upper-half">T</b><i class="info-card__lower-half">5</i></div>
+    <div><b class="info-card__upper-half">Total</b><i class="info-card__lower-half">66</i></div>
+    <span class="info-card__count">3</span><span class="info-card__count">4</span>
+    <div class="zone_statistics__askroad__box--red"><i class="road-icon blue"></i><i class="road-icon blue"></i><i class="road-icon red"></i></div>
+    <div class="zone_statistics__askroad__box--blue"><i class="road-icon red"></i><i class="road-icon red"></i><i class="road-icon blue"></i></div>
+  </div>
+  <div id="gameMessage">Đặt cược thành công</div>
+  <div class="message_lose">LOSE -500</div><span class="balance">PRIVATE</span>
+</div>
+<main></main>
+<output id="report">Đang kiểm tra</output>
+<script src="mobile-reader.js"></script>
+<script type="module">
+  import {tableView,createView} from './src/table/view.js?v=16'
+  import {parseHandle,watchTrack} from './src/table/feed.js?v=16'
+  document.querySelector('main').innerHTML = tableView('C05')
+  const source = document.querySelector('#source')
+  const root = document.querySelector('.mt-board')
+  const paint = createView(root,'C05')
+  const find = selector => root.querySelector(selector)
+  const id = 'a'.repeat(32) + '.99990000-b9fd-4fd0-9014-4fe111111111'
+  const track = new EventTarget()
+  let at = Date.now(), handle, n = 0
+  function check(pass,label) {
+    if (!pass) {
+      document.querySelector('#report').textContent = 'FAIL ' + label
+      throw Error(label)
+    }
+    n++
+  }
+  function publish() {
+    const fields = readMobileBaccarat(source)
+    handle = JSON.stringify(['baccarat-mobile/1',id,++at,fields])
+    check(handle.length <= 1024,'capture handle length')
+    // The hidden test value 9999 can also appear in a UUID or timestamp.
+    check(fields && !/LOSE|PRIVATE|9999|thành công/.test(JSON.stringify(fields)),'private fields')
+    track.dispatchEvent(new Event('capturehandlechange'))
+  }
+  track.getCaptureHandle = () => ({handle})
+  track.stop = () => {}
+  const stop = watchTrack(track,'C05',paint,()=>{})
+  publish()
+  check(root.dataset.phase === 'open' && find('.mt-clock strong').textContent === '17','clock')
+  check(find('.mt-mode').hidden, 'no badge when connected')
+  check(find('.mt-wallet').textContent.trim() === '10,000.00' && !find('header').textContent.includes('PRIVATE'), 'local wallet')
+  const notice = find('.mt-notice')
+  check(!notice.hidden && notice.textContent === 'Bắt đầu đặt cược','start notice')
+  const box = notice.getBoundingClientRect()
+  const base = root.getBoundingClientRect()
+  check(Math.abs(box.left-base.left-119.95)<.6 && Math.abs(box.top-base.top-386)<.6 &&
+    Math.abs(box.height-42.11)<.1 && getComputedStyle(notice).pointerEvents === 'none','banner bounds')
+  paint.notify()
+  publish()
+  check(notice.hidden,'open heartbeat cannot replay the notice')
+  check(find('.mt-info').textContent.includes('#67') && find('.mt-info').textContent.includes('28676'),'round')
+  check(find('[data-zone="0"]').textContent.includes('52.4K') && find('[data-zone="1"]').textContent.includes('27.1K'),'amount')
+  check(find('[data-zone="2"]').classList.contains('closed') && root.querySelectorAll('.mt-zone.closed').length === 1,'closed')
+  check(root.querySelectorAll('.mt-zone:enabled').length === 7 && find('.mt-result').hidden,'open zones only')
+  const sideImages = [...root.querySelectorAll('.mt-side img')]
+  const sideOpacity = () => sideImages.map(img => getComputedStyle(img).opacity).join(' ')
+  check(sideOpacity() === '0.8 0.8 1 0.8 0.8', 'four open icons and pre-tinted duel')
+  check(sideImages.every(img => getComputedStyle(img).pointerEvents === 'none'), 'art does not intercept input')
+  check(find('.mt-stats').textContent.includes('33') && find('.mt-stats').textContent.includes('66'),'stats')
+  check(find('[data-counter=tiger] i').textContent === '3' && find('[data-counter=dragon] i').textContent === '4', 'mobile side counters')
+  check([...root.querySelectorAll('.mt-stats em')].map(mark => mark.dataset.mark).join('') === 'PPBBBP','ask roads')
+  const panel = source.querySelector('.zone_result')
+  const clock = source.querySelector('.progress__title')
+  const progress = clock.parentElement
+  clock.textContent = ''
+  progress.insertAdjacentHTML('beforeend', '<span class="countdown__number" hidden>99</span><span class="countdown__number">14</span>')
+  const digits = progress.lastElementChild
+  publish()
+  check(root.dataset.phase === 'open' && find('.mt-clock strong').textContent === '14' &&
+    !find('[data-zone="0"]').classList.contains('closed'), 'visible sibling countdown')
+  digits.textContent = '0'
+  publish()
+  check(root.dataset.phase === 'closed' && root.querySelectorAll('.mt-zone.closed').length === 8,'zero')
+  check(find('.mt-clock strong').textContent === 'Mở\nbài','source zero switches to reveal text')
+  check(!notice.hidden && notice.textContent === 'Tạm ngừng đặt cược','stop notice')
+  check(getComputedStyle(find('[data-cmd=comm]')).backgroundColor === 'rgba(0, 0, 0, 0.3)' &&
+    getComputedStyle(find('[data-cmd=comm]')).color === 'rgba(255, 255, 255, 0.3)', 'closed Comm')
+  check(getComputedStyle(find('[data-zone="5"] strong')).color === 'rgb(13, 83, 53)' &&
+    getComputedStyle(find('[data-zone="5"] img')).opacity === '0.5', 'closed Long Hổ')
+  check(sideOpacity() === '0.5 0.5 0.5 0.5 0.5', 'closed side artwork')
+  progress.classList.add('progress--countdown-end')
+  publish()
+  check(root.dataset.phase === 'closed','countdown end at zero')
+  for (const seconds of ['5','1']) {
+    digits.textContent = seconds
+    publish()
+    check(root.dataset.phase === 'open' && find('.mt-clock.urgent strong')?.textContent === seconds &&
+      !find('[data-zone="0"]').classList.contains('closed'), 'red countdown still running at ' + seconds)
+  }
+  progress.className = 'progress progress--ready'
+  publish()
+  check(root.dataset.phase === 'shuffle','shuffle overrides stale countdown')
+  check(notice.textContent === 'xào bài','shuffle notice')
+  progress.className = 'progress progress--result'
+  publish()
+  check(root.dataset.phase === 'reveal' && find('.mt-result').hidden,'reveal before cards')
+  progress.className = 'progress'
+  digits.hidden = true
+  publish()
+  check(root.dataset.phase === 'closed','ignore hidden numbers')
+  digits.hidden = false
+  digits.style.opacity = '0'
+  publish()
+  check(root.dataset.phase === 'closed','ignore transparent numbers')
+  digits.style.opacity = '1'
+  function reveal() {
+    clock.innerHTML = 'Mở<br>bài'
+    panel.classList.add('zone_result--show')
+    publish()
+  }
+  reveal()
+  check(root.dataset.phase === 'reveal' && notice.hidden && find('.mt-clock strong').textContent === 'Mở\nbài','reveal clock only')
+  check(find('.mt-hand').classList.contains('winner') && find('.mt-hand strong').textContent === '9','points')
+  const medal = find('.mt-win')
+  const tie = find('.mt-tie')
+  check(tie.hidden,'no tie on a player win')
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const pulse = getComputedStyle(find('[data-zone="0"]'),'::after')
+  check(reduced ? pulse.animationName === 'none' : pulse.animationDuration === '0.6s' &&
+    pulse.animationIterationCount === 'infinite' && pulse.pointerEvents === 'none','winning zone flashes')
+  check(getComputedStyle(find('[data-zone="1"]'),'::after').animationName === 'none','losing zone stays still')
+  function finishEntry() {
+    const rise = find('.mt-result').getAnimations().find(a=>a.animationName==='mt-rise')
+    check(reduced ? !rise : rise?.effect.getTiming().duration === 400, 'result entry')
+    rise?.finish()
+  }
+  finishEntry()
+  const playerBadge = medal.getBoundingClientRect()
+  const board = root.getBoundingClientRect()
+  check(Math.abs(playerBadge.x-board.x-9.17)<.1 && Math.abs(playerBadge.y-board.y-489.6)<.1 &&
+    Math.abs(playerBadge.width-65.36)<.1 && playerBadge.width === playerBadge.height, 'player medal geometry')
+  const rim = getComputedStyle(medal,'::before')
+  const word = getComputedStyle(medal.firstElementChild)
+  const face = getComputedStyle(medal,'::after')
+  const medalImages = [[rim,'icon_win_bg.png'],[face,'icon_win_inside.png']].map(([layer,file]) => {
+    const image = new Image()
+    image.src = 'media/table/' + file
+    check(layer.backgroundImage.includes(image.src) && layer.backgroundSize === '100% 100%',file)
+    return image
+  })
+  check(face.width === rim.width && face.height === rim.height && face.animationName === 'none' &&
+    face.transform === 'none','two aligned medal layers')
+  check(word.backgroundClip === 'text' && word.backgroundImage.includes('linear-gradient') && word.filter.includes('drop-shadow'),'WIN lettering')
+  check(word.fontStyle === 'normal' && word.fontWeight === '700' && Math.abs(parseFloat(word.fontSize)-18.347)<.02 &&
+    getComputedStyle(medal).transform === 'none','upright WIN type')
+  check(reduced ? rim.animationName === 'none' && word.animationName === 'none' :
+    rim.animationDuration === '5s' && rim.animationIterationCount === 'infinite' && word.animationDuration === '0.5s' &&
+    word.animationIterationCount === '1','motion preference')
+  const spin = medal.getAnimations({subtree:true}).find(a => a.animationName === 'mt-spin')
+  check(root.querySelectorAll('.mt-card').length === 4 && find('.mt-card').textContent === '9♠' && find('.mt-card.back').textContent === '','cards')
+  const covered = find('.mt-card.back')
+  check(getComputedStyle(covered.querySelector('.mt-card-back')).borderTopWidth === '2px' &&
+    !covered.querySelector('.mt-card-face') && covered.getAttribute('aria-label') === 'Bài úp', 'card back')
+  const firstCard = find('.mt-card')
+  const rotor = firstCard.querySelector('.mt-card-rotor')
+  const firstTurn = rotor.getAnimations()[0]
+  check(reduced ? !firstTurn : firstTurn?.effect.getTiming().duration === 520, 'flip on direct face')
+  const lastCard = panel.querySelector('.card_back')
+  lastCard.classList.remove('card_back')
+  publish()
+  const turned = find('.mt-hand:nth-child(2) .mt-card.turn[data-slot="1"]')
+  check(firstCard === find('.mt-card') && turned?.textContent === '10♠', 'flip only changed card')
+  const turn = turned.querySelector('.mt-card-rotor').getAnimations()[0]
+  check(reduced ? !turn : turn?.animationName === 'mt-turn', 'back to face animation')
+  check([...turned.querySelector('.mt-card-rotor').children].every(el =>
+    getComputedStyle(el).backfaceVisibility === 'hidden'), 'two sided card')
+  publish()
+  check(turned.isConnected && turn === turned.querySelector('.mt-card-rotor').getAnimations()[0] &&
+    !find('.mt-result').getAnimations().length,'no replay on heartbeat')
+  const leftRow = panel.querySelector('.result_poker')
+  leftRow.hidden = true
+  publish()
+  const [left,right] = root.querySelectorAll('.mt-hand')
+  check(!left.querySelector('.mt-card') && right.querySelector('.mt-card')?.textContent === '5♥','separate hands')
+  check(medal === find('.mt-win') && (reduced || (spin && medal.getAnimations({subtree:true}).includes(spin))), 'stable medal while hands update')
+  leftRow.hidden = false
+  const lower = source.querySelectorAll('.info-card__lower-half')
+  lower[1].textContent = '29'
+  lower[3].textContent = '67'
+  publish()
+  check(find('[data-road="beads"] text')?.textContent === 'P','increment')
+  const dragon = source.querySelector('.zone_bet_top .bet-item')
+  panel.querySelector('.result_left__hand-value').textContent = '7'
+  leftRow.firstElementChild.className = 'poker_card s07'
+  dragon.classList.add('bet-item--win')
+  publish()
+  check(sideOpacity() === '1 0.5 0.5 0.5 0.5', 'highlight only the winning side')
+  check(find('[data-road=beads] image')?.getAttribute('href').endsWith('smallDragon.png') &&
+    find('[data-road=big] image')?.getAttribute('href').endsWith('sd.png') &&
+    root.querySelectorAll('[data-road=beads] g').length === 1,'late special updates the observed cell')
+  dragon.classList.remove('bet-item--win')
+  panel.classList.remove('zone_result--show')
+  clock.innerHTML = 'Xào<br>bài'
+  publish()
+  check(root.dataset.phase === 'shuffle' && find('.mt-result').hidden && medal.hidden && !find('[data-road="beads"] g'),'shuffle')
+  source.querySelector('.number-table').textContent = 'C06 #67'
+  publish()
+  check(root.dataset.phase === 'waiting' && !find('.mt-mode').hidden && find('.mt-mode').textContent.includes('C06'),'wrong table')
+  source.querySelector('.number-table').textContent = 'C05 #68'
+  reveal()
+  finishEntry()
+  check(find('.mt-info').textContent.includes('#68') && root.dataset.phase === 'reveal','reconnect')
+  // The mobile table displays the sideways third card first in DOM order.
+  panel.innerHTML = `
+    <div class="result_left">
+      <div class="result_left__hand-value">2</div>
+      <div class="result_poker">
+        <div class="poker_card h" style="width:77px;height:54px"><span>Q</span></div>
+        <div class="poker_card h" style="width:54px;height:77px"><span>2</span></div>
+        <div class="poker_card h" style="width:54px;height:77px"><span>10</span></div>
+      </div>
+    </div>
+    <div class="result_right result_right--win">
+      <div class="result_right__hand-value">5</div>
+      <div class="result_poker">
+        <div class="poker_card card_back" hidden></div>
+        <div class="poker_card c"><span>5</span></div>
+        <div class="poker_card d"><span>K</span></div>
+      </div>
+    </div>`
+  publish()
+  const shown = [...root.querySelectorAll('.mt-card')].map(card => card.textContent)
+  check(shown.join('/') === '2♥/10♥/Q♥/5♣/K♦','mobile suits and horizontal third')
+  check(root.querySelectorAll('.mt-hand')[1].classList.contains('winner') && find('[data-zone="1"]').classList.contains('winner'),'winner class')
+  const score = find('.mt-hand.winner strong').getBoundingClientRect()
+  check(score.right < find('.mt-win').getBoundingClientRect().left,'badge clears score')
+  const origin = root.getBoundingClientRect()
+  check(Math.abs(origin.right-medal.getBoundingClientRect().right-9.17)<.1,'banker medal position')
+  check(getComputedStyle(find('.mt-hand strong')).textShadow === 'none','score shadow')
+  const points = [...root.querySelectorAll('.mt-hand strong')].map(el => el.getBoundingClientRect())
+  check(Math.abs(points[0].left - origin.left - 165) < 1 && Math.abs(points[1].left - origin.left - 239) < 1 &&
+    points.every(box => Math.abs(box.top - origin.top - 516) < .6),'score alignment')
+  const boxes = [...root.querySelectorAll('.mt-card')].map(el => el.getBoundingClientRect())
+  const expectedX = [92.3,150.8,9.7,225.3,283.8]
+  check(boxes.every((rect,i) => Math.abs(rect.left - origin.left - expectedX[i]) < .2 &&
+    Math.abs(rect.top - origin.top - (i === 2 ? 584.8 : 561.9)) < .2 &&
+    Math.abs(rect.width - (i === 2 ? 76.8 : 53.9)) < .1 &&
+    Math.abs(rect.height - (i === 2 ? 53.9 : 76.8)) < .1), 'upright cards and third card positions')
+  check(boxes[2].right < boxes[0].left && boxes[1].right < boxes[3].left,'hands do not overlap')
+  check([...root.querySelectorAll('.mt-card')].every(el => {
+    const [rank,suit] = el.querySelector('.mt-card-face').children
+    return rank.offsetHeight === 46 && rank.offsetWidth === 39 && suit.offsetHeight === 31 &&
+      suit.offsetWidth === 31 && suit.querySelector('svg path') && el.getAttribute('aria-label') === el.textContent &&
+      getComputedStyle(el).color !== 'rgb(255, 255, 255)'
+  }), 'visible rank and suit on both sides')
+  const sideCard = find('.mt-hand:first-child .mt-card:nth-child(3)')
+  function clockwise(card) {
+    const face = card.querySelector('.mt-card-face')
+    for (const animation of card.getAnimations({subtree:true})) animation.finish()
+    return face.firstElementChild.getBoundingClientRect().x > face.lastElementChild.getBoundingClientRect().x
+  }
+  check(clockwise(sideCard),'clockwise player card')
+  const rank = getComputedStyle(find('.mt-card-face > span'))
+  check(Math.abs(parseFloat(rank.letterSpacing)+3.44)<.02 && rank.fontWeight === '400','card typography')
+  panel.querySelector('.result_right .result_poker').insertAdjacentHTML('afterbegin',
+    '<div class="poker_card h" style="width:77px;height:54px"><span>3</span></div>')
+  panel.querySelector('.result_left').classList.add('result_left--win')
+  publish()
+  const rightCard = find('.mt-hand:nth-child(2) .mt-card:nth-child(3)')
+  check(Math.abs(rightCard.getBoundingClientRect().left-origin.left-343.4)<.2,'third banker card alignment')
+  check(clockwise(rightCard),'clockwise banker card')
+  check(medal.hidden && !tie.hidden && tie.textContent === 'TIE' &&
+    !find('.mt-hand.winner'), 'tie only highlights the tie zone')
+  const badge = tie.getBoundingClientRect()
+  const zone = find('[data-zone="2"]').getBoundingClientRect()
+  check(Math.abs(badge.x+badge.width/2-zone.x-zone.width/2)<.1 &&
+    Math.abs(badge.top - points[0].top + 45.87)<.1 && Math.abs(badge.width-65.36)<.1 &&
+    badge.height===badge.width && badge.bottom>points[0].top && badge.bottom<boxes[0].top,
+    'TIE straddles the bottom of the tie zone and the dark panel')
+  check(getComputedStyle(tie,'::before').backgroundImage.includes('icon_win_bg.png') &&
+    getComputedStyle(tie,'::after').backgroundImage.includes('icon_win_inside.png') &&
+    getComputedStyle(tie.firstElementChild).fontSize === word.fontSize,'gold TIE matches WIN')
+  check([left,right].every((hand,i) => getComputedStyle(hand).backgroundImage==='none' &&
+    getComputedStyle(hand.querySelector('strong')).color === ['rgb(81, 181, 246)','rgb(255, 47, 47)'][i]),
+    'tie keeps the dark panel and blue and red scores')
+  panel.querySelector('.result_left').classList.remove('result_left--win')
+  panel.querySelector('.result_right').classList.remove('result_right--win')
+  panel.querySelector('.result_left__hand-value').textContent = '6'
+  panel.querySelector('.result_right__hand-value').textContent = '6'
+  panel.querySelector('.result_left .result_poker').innerHTML =
+    '<div class="poker_card d13"></div><div class="poker_card s06"></div>'
+  panel.querySelector('.result_right .result_poker').innerHTML =
+    '<div class="poker_card s06"></div><div class="poker_card d12"></div>'
+  publish()
+  check(tie.hidden && medal.hidden,'equal scores during reveal are not a result')
+  panel.classList.add('result_tie')
+  publish()
+  check(medal.hidden && !tie.hidden && find('.mt-result').dataset.winner === 'T' && find('[data-zone="2"]').classList.contains('winner'),'tie on result container')
+  check([...root.querySelectorAll('.mt-card')].map(el=>el.textContent).join('/')==='K♦/6♠/6♠/Q♦' &&
+    [left,right].every(hand=>hand.querySelector('strong').textContent==='6'), 'reference six-six hand')
+  check(find('[data-zone="0"] .mt-bar').style.getPropertyValue('--share') === '62%','percentage bar')
+  stop()
+  const live = {...parseHandle(handle,'C05'), phase:'open', seconds:6, open:255, result:null, won:0}
+  const demo = {...live, id:'sample', demo:true, seconds:1}
+  paint(demo)
+  check(find('.mt-clock strong').textContent === '1','last demo second')
+  paint({...demo,phase:'closed',seconds:null,open:0})
+  check(find('.mt-clock strong').textContent === 'Mở\nbài' && !find('.mt-zone:enabled'),'demo ends at one')
+  paint.notify()
+  paint.payout(0)
+  check(notice.hidden,'no payout on a push')
+  const [coins,label,amount] = notice.children
+  await coins.decode()
+  paint.payout(950)
+  check(notice.matches('.win:not([hidden])') && label.textContent === 'Thắng' && amount.textContent === '+950.00' &&
+    !coins.hidden && coins.src.endsWith('/baccarat-notice-win.png') && coins.offsetHeight === 35 &&
+    getComputedStyle(amount).color === 'rgb(255, 227, 117)','win notice with local coins')
+  paint.payout(131000000)
+  check(notice.scrollWidth <= notice.clientWidth && notice.offsetWidth <= root.offsetWidth,'largest win fits')
+  paint.payout(-1000)
+  check(notice.matches('.loss:not([hidden])') && label.textContent === 'Thua' && amount.textContent === '-1,000.00' &&
+    coins.hidden && getComputedStyle(amount).color === 'rgb(255, 36, 36)','loss notice')
+  paint.opposite()
+  check(notice.classList.contains('opposite') && !amount.textContent && coins.hidden,'warning resets amount and image')
+  paint.payout(950)
+  paint(live)
+  check(!notice.textContent && coins.hidden && notice.className === 'mt-notice','no demo amounts on DOM source')
+  check(tie.hidden,'clear TIE on the next round')
+  check(notice.hidden && !find('.mt-rack').inert && find('.mt-zone:enabled'), 'mid-round source switch')
+  paint({...live,phase:'reveal',seconds:null,open:0})
+  check(notice.textContent === 'Tạm ngừng đặt cược','direct open to reveal')
+  paint.notify()
+  paint({...live,phase:'reveal',seconds:null,open:0})
+  check(notice.hidden,'reveal heartbeat cannot replay stop')
+  paint({...live,round:'68',seconds:15})
+  check(notice.textContent === 'Bắt đầu đặt cược','new round on same feed')
+  paint({...live,round:'68',phase:'closed',seconds:null,open:0})
+  check(notice.textContent === 'Tạm ngừng đặt cược','lock after open')
+  paint.notify()
+  paint({...live,round:'68',phase:'reveal',seconds:null,open:0})
+  check(notice.hidden,'reveal after lock cannot replay stop')
+  paint(null, 'Chờ dữ liệu bàn')
+  paint(live)
+  check(notice.hidden,'reconnect during countdown')
+  for (const [i,img] of sideImages.entries()) {
+    paint({phase:'reveal',stats:[],metrics:[],boards:{},open:0,won:1 << (i+3)})
+    const button = img.closest('button')
+    check(getComputedStyle(button,'::after').animationName === (reduced ? 'none' : 'mt-flash'), 'side flash ' + i)
+    check(button.disabled && button.classList.contains('winner') && getComputedStyle(img).opacity === '1' &&
+      getComputedStyle(button.querySelector('strong')).color === 'rgb(16, 16, 16)', 'side winner ' + i)
+  }
+  paint({phase:'closed',stats:[1,2,0,3,1,0],pairs:true,boards:{},metrics:[]})
+  check(find('[data-counter=BP] i')?.textContent === '1' && find('[data-counter=PP] i')?.textContent === '0', 'desktop pair labels')
+  paint({phase:'closed',stats:[1,2,0,3,1,0],metrics:[],boards:{big:[
+    {color:'B',good:true,x:0,y:0}, {color:'P',x:1,y:0,ties:2},
+    {color:'S',x:1,y:1,good:true,special:'small-dragon'},
+  ]}})
+  check(root.querySelectorAll('[data-road=big] rect').length === 2 &&
+    find('[data-road=big] circle').getAttribute('stroke') === 'white' &&
+    find('[data-road=big] text').textContent === '2','highlights and ties')
+  check(find('[data-road=big] image').parentNode.firstChild.getAttribute('fill') === '#216bb0','dragon highlight')
+  paint(parseHandle(handle,'C05'))
+  check(find('[data-counter=tiger] i')?.textContent === '3' && find('[data-counter=dragon] i')?.textContent === '4','restore mobile counters')
+  for (const image of medalImages) {
+    await image.decode().catch(() => check(false,'decode ' + image.src))
+    check(image.naturalWidth === 114 && image.naturalHeight === 114,'medal PNG dimensions')
+  }
+  document.querySelector('#report').textContent = 'PASS · ' + n + ' checks'
+</script>
+</html>

@@ -1,0 +1,36 @@
+[Unit]
+Description=Baccarat license server
+After=network.target
+ConditionPathExists=/var/lib/baccarat-keys/keys.sqlite3
+ConditionPathExists=/var/lib/baccarat-keys/secret
+ConditionPathExists=/var/lib/baccarat-keys/signing.pem
+
+[Service]
+Type=simple
+User=baccarat-keys
+Group=baccarat-keys
+WorkingDirectory=/opt/baccarat-keys/app
+Environment=KEY_HOME=/var/lib/baccarat-keys
+Environment=KEY_DOMAIN=__HOST__
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/baccarat-keys/venv/bin/python start.py serve
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/baccarat-keys
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+RestrictSUIDSGID=true
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

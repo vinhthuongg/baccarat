@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block content %}
+<header><div><h1>Quản lý key</h1><p>{% if user.is_superuser %}Tất cả key đã cấp{% else %}Key do bạn cấp{% endif %} · Mỗi key dùng cho một máy</p></div>
+  <button class="primary" data-open="issue">＋ Cấp key</button>
+</header>
+{% if pending %}<div class="notice">Tài khoản <b>admin</b> chưa có mật khẩu. <a href="/accounts/">Tạo liên kết thiết lập →</a></div>{% endif %}
+<section class="stats" aria-label="Lọc theo trạng thái">
+  <a href="/" {% if not state %}aria-current="true"{% endif %}>Tổng số key<strong>{{ counts.total }}</strong></a>
+  <a href="/?state=new" {% if state == 'new' %}aria-current="true"{% endif %}>Chưa kích hoạt<strong>{{ counts.new }}</strong></a>
+  <a href="/?state=active" {% if state == 'active' %}aria-current="true"{% endif %}>Còn hạn<strong>{{ counts.active }}</strong></a>
+  <a href="/?state=expired" {% if state == 'expired' %}aria-current="true"{% endif %}>Hết hạn<strong>{{ counts.expired }}</strong></a>
+  <a href="/?state=locked" {% if state == 'locked' %}aria-current="true"{% endif %}>Đã khóa<strong>{{ counts.locked }}</strong></a>
+</section>
+<section class="card">
+  <form class="search" method="get">
+    <input type="hidden" name="state" value="{{ state }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="Tên hoặc 5 ký tự cuối" aria-label="Tìm key theo khách hàng, người cấp hoặc 5 ký tự cuối" maxlength="80">
+    <button>Tìm</button>{% if q %}<a href="/?state={{ state }}">Xóa lọc</a>{% endif %}
+  </form>
+  {% if page %}
+  <table>
+    <thead><tr><th>Khách hàng</th><th>Trạng thái</th><th>Thời hạn</th><th>Kết nối gần nhất</th><th>Người cấp</th><th></th></tr></thead>
+    <tbody>
+      {% for key in page %}
+      <tr>
+        <td data-label="Khách hàng"><b>{{ key.customer }}</b><small class="mono">BCR-…-{{ key.suffix }}</small></td>
+        <td data-label="Trạng thái"><span class="pill {{ key.status }}">{{ key.label }}</span></td>
+        <td data-label="Thời hạn">{{ key.term }}{% if key.expires %}<small>{{ key.expires|date:"d/m/Y H:i" }}</small>{% endif %}</td>
+        <td data-label="Kết nối">{% if key.last_seen %}{{ key.last_seen|date:"d/m/Y H:i" }}<small>Máy …{{ key.machine|slice:"-6:" }}</small>{% else %}Chưa liên kết{% endif %}</td>
+        <td data-label="Người cấp">{{ key.issuer.username }}</td>
+        <td><button data-open="edit-{{ key.pk }}">Quản lý</button></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include "pages.html" %}
+  {% else %}
+  <div class="empty"><img src="/mark.svg" alt="" width="48" height="48">
+    {% if q or state %}<h2>Không tìm thấy key phù hợp</h2><a href="/">Xem tất cả key</a>
+    {% else %}<h2>Chưa có key nào</h2><p>Chọn “Cấp key” để tạo bản quyền đầu tiên.</p>{% endif %}
+  </div>
+  {% endif %}
+</section>
+<dialog id="issue">
+  <form class="stack" method="post" action="/keys/issue/">
+    {% csrf_token %}
+    <h2>Cấp key</h2>
+    <label>Khách hàng<input name="customer" autofocus required maxlength="80" autocomplete="off" pattern=".*\S.*"></label>
+    <label>Thời hạn<select name="days">{% for days in terms %}<option value="{{ days }}" {% if days == 30 %}selected{% endif %}>{% if days %}{{ days }} ngày{% else %}Vĩnh viễn{% endif %}</option>{% endfor %}</select></label>
+    <p>Thời hạn bắt đầu từ lần kích hoạt đầu tiên. Key đầy đủ chỉ hiển thị một lần.</p>
+    <div class="actions"><button type="button" data-close>Hủy</button><button class="primary">Tạo key</button></div>
+  </form>
+</dialog>
+{% for key in page %}
+<dialog id="edit-{{ key.pk }}">
+  <div class="stack">
+    <h2>{{ key.customer }}</h2>
+    <p class="mono">BCR-…-{{ key.suffix }} · #{{ key.pk }}</p>
+    <p>Cấp ngày {{ key.created|date:"d/m/Y H:i" }}<br>Kích hoạt lần đầu · {{ key.activated|date:"d/m/Y H:i"|default:"Chưa kích hoạt" }}</p>
+    {% if key.days %}<form class="actions" method="post" action="/keys/{{ key.pk }}/">
+      {% csrf_token %}<select name="days" aria-label="Thời gian gia hạn">{% for d in terms %}{% if d %}<option value="{{ d }}" {% if d == 30 %}selected{% endif %}>{{ d }} ngày</option>{% endif %}{% endfor %}</select>
+      <button name="action" value="extend" class="primary" data-confirm="Cộng thêm thời gian cho key này?">Gia hạn</button>
+    </form>{% endif %}
+    <form class="actions" method="post" action="/keys/{{ key.pk }}/">
+      {% csrf_token %}
+      {% if key.machine %}<button name="action" value="reset" data-confirm="Gỡ máy hiện tại để kích hoạt lại? Ngày hết hạn được giữ nguyên.">Gỡ liên kết máy</button>{% endif %}
+      {% if key.suspended %}<button name="action" value="unlock">Mở khóa</button>{% else %}<button class="danger" name="action" value="lock" data-confirm="Khóa key này ở lần kiểm tra trực tuyến tiếp theo?">Khóa key</button>{% endif %}
+    </form>
+    <small>Giấy phép ngoại tuyến đã ký có thể còn hiệu lực tối đa 24 giờ.</small>
+    <button type="button" data-close>Đóng</button>
+  </div>
+</dialog>
+{% endfor %}
+{% endblock %}

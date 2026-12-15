@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 430 932" preserveAspectRatio="xMidYMin slice">
+  <defs>
+    <linearGradient id="wine" x2="0" y2="1">
+      <stop stop-color="#49111c"/>
+      <stop offset=".245" stop-color="#791525"/>
+      <stop offset=".57" stop-color="#590e1f"/>
+      <stop offset=".83" stop-color="#4e0b1c"/>
+      <stop offset="1" stop-color="#640e1d"/>
+    </linearGradient>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop stop-color="#2c191b" stop-opacity=".92"/>
+      <stop offset=".48" stop-color="#23171b" stop-opacity=".78"/>
+      <stop offset="1" stop-color="#25151a" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#ffe0d9"/>
+      <stop offset=".13" stop-color="#ff767b"/>
+      <stop offset=".32" stop-color="#ff2548" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#ff1847" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#eb3746" stop-opacity=".41"/>
+      <stop offset="1" stop-color="#bf142d" stop-opacity="0"/>
+    </radialGradient>
+    <g id="sparks" fill="url(#light)">
+      <circle cx="0" cy="0" r="6"/>
+      <circle cx="17" cy="-14" r="2"/>
+      <circle cx="22" cy="5" r="3"/>
+      <circle cx="-24" cy="-32" r="1.8"/>
+      <circle cx="6" cy="41" r="3.6"/>
+      <circle cx="-5" cy="22" r="2.5"/>
+      <circle cx="50" cy="-10" r="6"/>
+      <circle cx="30" cy="25" r="2"/>
+      <circle cx="-39" cy="26" r="4"/>
+      <circle cx="-43" cy="4" r="2.5"/>
+    </g>
+    <pattern id="dust" width="177" height="247" patternUnits="userSpaceOnUse">
+      <use xlink:href="#sparks" transform="translate(46 88) scale(.55)" opacity=".6"/>
+      <use xlink:href="#sparks" transform="translate(125 174) rotate(55) scale(.7)" opacity=".45"/>
+      <use xlink:href="#sparks" transform="translate(61 209) rotate(112) scale(.35)"/>
+      <use xlink:href="#sparks" transform="translate(137 42) rotate(12) scale(.5)" opacity=".6"/>
+    </pattern>
+  </defs>
+  <path fill="url(#wine)" d="M0 0H430V932H0Z"/>
+  <path fill="#250611" opacity=".29" d="M0 56 96 326 0 480ZM430 224 340 0H195L0 397V479L250 86 430 410ZM430 325 366 412 306 850 430 516ZM0 587 152 879 30 725Z"/>
+  <path fill="#ef3742" opacity=".13" d="M0 82 64 242 0 160ZM0 287 84 414 0 516ZM0 692 74 470 0 816ZM346 0 430 185V288ZM430 621 376 789 430 858Z"/>
+  <ellipse fill="url(#glow)" cx="2" cy="309" rx="99" ry="166"/>
+  <ellipse fill="url(#glow)" cx="431" cy="226" rx="132" ry="193"/>
+  <path fill="url(#dust)" d="M0 290H430V932H0Z"/>
+  <use xlink:href="#sparks" x="274" y="325"/>
+  <use xlink:href="#sparks" x="236" y="324" opacity=".65"/>
+  <use xlink:href="#sparks" x="28" y="420" opacity=".6"/>
+  <use xlink:href="#sparks" x="50" y="648" opacity=".5"/>
+  <use xlink:href="#sparks" x="399" y="749" opacity=".5"/>
+  <use xlink:href="#sparks" x="401" y="418"/>
+  <use xlink:href="#sparks" x="18" y="445"/>
+  <use xlink:href="#sparks" x="32" y="562" opacity=".55"/>
+  <use xlink:href="#sparks" x="24" y="711"/>
+  <use xlink:href="#sparks" x="57" y="803"/>
+  <use xlink:href="#sparks" x="391" y="875"/>
+  <use xlink:href="#sparks" x="361" y="665" opacity=".45"/>
+  <circle fill="url(#light)" cx="422" cy="577" r="23"/>
+  <circle fill="url(#light)" cx="21" cy="674" r="5"/>
+  <circle fill="url(#light)" cx="399" cy="367" r="6"/>
+  <path fill="url(#shade)" d="M0 0H430V155H0Z"/>
+</svg>

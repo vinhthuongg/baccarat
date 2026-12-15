@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.bin binary
+*.png binary
+*.jpg binary
+*.avif binary
+*.webp binary
+*.gif binary
+*.woff2 binary
+
+# The VPS updater compares migration files byte for byte with the live release.
+key-server/portal/migrations/*.py -text

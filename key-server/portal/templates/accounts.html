@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<header><div><h1>Tài khoản</h1><p>Admin cấp key chỉ quản lý các key do mình tạo.</p></div><button class="primary" data-open="new-user">＋ Thêm admin</button></header>
+<section class="card">
+<table>
+  <thead><tr><th>Tên đăng nhập</th><th>Vai trò</th><th>Trạng thái</th><th>Đã cấp</th><th></th></tr></thead>
+  <tbody>
+    {% for member in members %}
+    <tr>
+      <td data-label="Tên đăng nhập"><b>{{ member.username }}</b></td>
+      <td data-label="Vai trò">{% if member.is_superuser %}Admin tổng{% else %}Admin cấp key{% endif %}</td>
+      <td data-label="Trạng thái">{% if not member.is_active %}<span class="pill locked">Đã khóa</span>{% elif member.has_usable_password %}<span class="pill active">Hoạt động</span>{% else %}<span class="pill new">Chờ thiết lập</span>{% endif %}</td>
+      <td data-label="Đã cấp">{{ member.total }} key</td>
+      <td>
+        {% if not member.is_superuser %}
+        <form method="post" class="actions">
+          {% csrf_token %}
+          <input type="hidden" name="username" value="{{ member.username }}">
+          {% if member.is_active %}
+            {% if member.has_usable_password %}<button name="action" value="reset" data-confirm="Hủy mật khẩu hiện tại và các phiên đăng nhập để tạo liên kết mới?">Đặt lại mật khẩu</button>
+            {% else %}<button name="action" value="invite">Tạo liên kết</button>{% endif %}
+            <button name="action" class="danger" value="disable" data-confirm="Khóa tài khoản và hủy mật khẩu hiện tại? Các key đã cấp vẫn giữ nguyên.">Khóa</button>
+          {% else %}<button name="action" value="enable">Mở khóa</button>{% endif %}
+        </form>
+        {% else %}<a href="/password/">Đổi mật khẩu</a>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</section>
+<dialog id="new-user">
+  <form method="post" class="stack">
+    {% csrf_token %}
+    <h2>Thêm admin cấp key</h2>
+    <label>Tên đăng nhập<input autofocus required name="username" minlength="3" maxlength="32" autocomplete="off" pattern="[a-zA-Z][a-zA-Z0-9_\-]{2,31}"></label>
+    <small>3–32 ký tự. Bắt đầu bằng chữ cái, có thể dùng số, dấu gạch dưới và gạch ngang.</small>
+    <div class="actions"><button type="button" data-close>Hủy</button><button class="primary" name="action" value="create">Tạo tài khoản</button></div>
+  </form>
+</dialog>
+{% endblock %}

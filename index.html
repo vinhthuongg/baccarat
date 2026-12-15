@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#310615">
+  <title>Sexy · Sảnh trò chơi</title>
+  <link rel="icon" href="assets/logo.png">
+  <link rel="stylesheet" href="web/lobby/lobby.css?v=roads">
+  <link rel="stylesheet" href="web/table/table.css?v=chip-motion-108">
+  <script defer src="web/lobby/lobby-data.js"></script>
+  <script defer src="web/lobby/road-previews.js"></script>
+  <script defer src="web/table/roads.js?v=grid2"></script>
+  <script defer src="web/shared/settlement.js?v=118"></script>
+  <script defer src="web/lobby/lobby.js?v=118"></script>
+  <script defer src="web/studio/studio-delay.js?v=116"></script>
+  <script defer src="dom-bridge/roads-wire.js?v=4"></script>
+  <script defer src="dom-bridge/result-wire.js?v=3"></script>
+  <script defer src="dom-bridge/statistics-wire.js?v=1"></script>
+  <script defer src="dom-bridge/notice-wire.js?v=2"></script>
+  <script defer src="web/studio/studio-dom.js?v=8"></script>
+  <script defer src="web/studio/studio-tab.js"></script>
+  <script defer src="web/studio/studio-player.js"></script>
+  <script defer src="web/studio/studio.js?v=118"></script>
+  <script defer src="web/shared/wagers.js"></script>
+  <script defer src="web/table/hands.js"></script>
+  <script defer src="web/table/chip-animation.js"></script>
+  <script defer src="web/table/table.js?v=118"></script>
+</head>
+<body>
+  <main id="lobby">
+    <aside class="sidebar" aria-label="Danh mục">
+      <button class="brand" id="home" aria-label="Về sảnh"><img src="assets/logo.png" alt="Sexy"></button>
+      <nav>
+        <button id="category-toggle" aria-expanded="true" aria-controls="categories">
+          <span>Danh mục</span><img src="assets/section.svg" alt="">
+        </button>
+        <div id="categories"></div>
+      </nav>
+      <button id="fold" aria-label="Thu gọn thanh bên" aria-expanded="true">
+        <img src="assets/fold.svg" alt=""><span>Thu gọn</span>
+      </button>
+    </aside>
+    <section class="viewer" aria-labelledby="group-title">
+      <div class="banner" aria-hidden="true"></div>
+      <header class="actions">
+        <button id="account"><img src="assets/account.svg" alt=""><span id="guest-name">Khách</span><img src="assets/down.svg" alt=""></button>
+        <button id="balance"><img src="assets/balance.svg" alt=""><span>0.00</span></button>
+        <button id="history"><img src="assets/history.svg" alt=""></button>
+        <button id="language"><img src="assets/language.svg" alt=""></button>
+        <button id="leave"><img src="assets/return.svg" alt=""></button>
+      </header>
+      <h1 id="group-title"></h1>
+      <div id="tables" aria-labelledby="group-title"></div>
+    </section>
+  </main>
+  <section id="table-view" aria-label="Bàn Baccarat" hidden>
+    <div class="desk-media" aria-hidden="true">
+      <video id="studio-video" muted playsinline disablepictureinpicture></video>
+      <canvas id="studio-delay" hidden></canvas>
+    </div>
+    <div id="desk">
+      <header class="desk-bar">
+        <span class="menu-sprite desk-logo" role="img" aria-label="Sexy"></span>
+        <button data-do="account"><i class="menu-sprite account-icon"></i><span id="desk-user">Khách</span><i class="menu-sprite arrow-icon"></i></button>
+        <button class="practice-money" data-do="account"><i class="menu-sprite money-icon"></i>Số dư <b id="desk-balance">∞</b></button>
+        <div class="desk-tools">
+          <span>Tiếng Việt<i class="menu-sprite arrow-icon"></i></span><button data-do="sound" title="Âm báo" aria-label="Âm báo" aria-pressed="false"><i class="menu-sprite sound-icon"></i></button>
+          <button data-do="home" title="Về sảnh" aria-label="Về sảnh"><i class="menu-sprite home-icon"></i></button>
+          <button data-do="menu" title="Tùy chọn bàn" aria-label="Tùy chọn bàn"><i class="menu-sprite menu-icon"></i></button>
+        </div>
+      </header>
+      <div class="studio" id="studio">
+        <img id="studio-image" alt="">
+        <div class="desk-chat">
+          <button data-do="chat" aria-expanded="true" aria-label="Hiện hoặc ẩn tin nhắn"></button>
+          <form id="chat-form"><input maxlength="100" aria-label="Tin nhắn chỉ hiển thị trên máy này" placeholder="Chỉ hiển thị trên máy này"><button aria-label="Gửi tin nhắn trên máy này"></button></form>
+          <div id="chat-messages" aria-live="polite"></div>
+        </div>
+        <div class="desk-clock" id="desk-clock"></div>
+        <button class="desk-return" data-do="home" aria-label="Trở về danh sách bàn">Bàn</button>
+      </div>
+      <div id="gameMessage" role="status" aria-live="polite" hidden><p></p></div>
+      <section class="road-panel road-left" aria-label="Lịch sử kết quả">
+        <header><strong id="desk-name"></strong><small id="shoe-label"></small></header>
+        <div class="primary-road"><div id="bead-grid" role="img" aria-label="Cầu hạt"></div><div id="big-grid" role="img" aria-label="Cầu lớn"></div><button data-do="road-info" aria-label="Thông tin bảng cầu"></button></div>
+        <footer><div id="desk-counts"></div></footer>
+      </section>
+      <section class="road-panel road-right" aria-label="Cầu phụ và kết quả mở bài">
+        <div class="road-tools"><button data-do="commission"><span>No Comm</span></button><button data-do="limits">10 - 1,000,000</button><button data-do="refresh">Tải lại</button><button data-do="source" aria-label="Nguồn video">2</button></div>
+        <div id="derived"><div id="eye-grid" role="img" aria-label="Cầu mắt lớn"></div><div id="small-grid" role="img" aria-label="Cầu nhỏ"></div><div id="cockroach-grid" role="img" aria-label="Cầu gián"></div></div>
+        <footer><button data-do="mode"><span>Chuyển đổi lối chơi<small>Long Hổ</small></span></button><button data-do="banker-ask">B Ask <span class="ask-marks"></span></button><button data-do="player-ask">P Ask <span class="ask-marks"></span></button></footer>
+        <div id="hands" hidden></div>
+      </section>
+      <section class="bet-console" aria-label="Bảng cược mô phỏng">
+        <div id="bet-status" role="status">Chúc may mắn</div>
+        <div class="bet-surface"><div id="side-bets"></div><div id="main-bets"></div></div>
+        <div class="bet-command">
+          <div id="chip-rack" role="group" aria-label="Mệnh giá chip"></div>
+          <button data-do="chip-settings" class="chip-settings" title="Chọn chip" aria-label="Chọn chip"></button>
+          <div class="wager-tools"><button id="desk-confirm" data-do="confirm">Xác nhận</button><button id="desk-repeat" data-do="repeat">Lặp lại</button><button id="desk-cancel" data-do="cancel" aria-label="Hủy chip chưa xác nhận"></button></div>
+        </div>
+      </section>
+    </div>
+  </section>
+  <input id="local-video-file" type="file" accept="video/*" hidden>
+  <template id="studio-settings">
+    <div class="studio-settings">
+      <form class="profile-form">
+        <h3>Hồ sơ mô phỏng</h3>
+        <div class="profile-fields">
+          <label>Tên hiển thị<input name="displayName" maxlength="40" placeholder="Khách" autocomplete="off"></label>
+          <label>Số dư mô phỏng<input name="balance" type="number" min="0" max="999999999999.99" step="0.01" placeholder="Không giới hạn" inputmode="decimal"></label>
+        </div>
+        <div class="settings-actions"><button class="settings-button" type="submit">Lưu tài khoản</button><span class="save-status" role="status"></span></div>
+      </form>
+      <section class="stream-settings" aria-label="Luồng video">
+        <h3>Luồng video</h3>
+        <p class="source-metrics"></p>
+        <div class="settings-actions">
+          <button type="button" class="settings-button primary" data-source="tab">Chọn tab phát</button>
+          <button type="button" class="settings-button" data-source="file">Video trên máy</button>
+          <button type="button" class="settings-button" data-source="stop" hidden>Dừng nguồn</button>
+        </div>
+        <label class="delay-control"><span>Độ trễ video <output>0 ms</output></span><input type="range" aria-label="Độ trễ video" min="0" max="30000" step="10" value="0"><small><span>Trực tiếp</span><span class="delay-limit">30 s</span></small></label>
+        <p class="source-feedback" role="status"></p>
+        <label><input type="checkbox" data-dom="enabled" checked> Đồng bộ thông tin bàn, cửa cược, bộ đếm, 5 cầu, kết quả và thống kê từ tab phát</label>
+        <p class="dom-status" role="status"></p>
+        <details><summary>Cách đồng bộ dữ liệu bàn</summary>
+          <p>Tải tiện ích đồng bộ từ bảng điều khiển và giải nén. Trong Chrome hoặc Edge, mở trang Tiện ích và chọn thư mục đã giải nén để cài đặt.</p>
+          <p>Mở bàn ở tab nguồn và nhấn biểu tượng tiện ích. Nếu trình duyệt yêu cầu quyền đọc dữ liệu, kiểm tra tên miền của bàn trước khi cho phép.</p>
+          <p>Khi đã kết nối, nhấn <b>Chọn tab phát</b> và chọn tab nguồn trong cùng trình duyệt. Nếu tải lại tab nguồn, hãy kết nối lại bằng tiện ích.</p>
+        </details>
+      </section>
+    </div>
+  </template>
+  <dialog id="panel" aria-labelledby="panel-title">
+    <header><h2 id="panel-title"></h2><button id="close-panel" aria-label="Đóng">×</button></header>
+    <div id="panel-body"></div>
+  </dialog>
+  <template id="card-template">
+    <button class="table" type="button">
+      <span class="table-head"><span class="table-name"></span><span class="table-status"></span></span>
+      <span class="table-body">
+        <span class="portrait"><img class="person" alt=""><img class="badge" alt=""><span class="dealer"></span></span>
+        <span class="results">
+          <span class="road" role="img"></span>
+          <span class="table-foot"><span class="stats"></span><span class="totals"><span class="players"></span><span class="amount"></span></span></span>
+        </span>
+      </span>
+    </button>
+  </template>
+</body>
+</html>

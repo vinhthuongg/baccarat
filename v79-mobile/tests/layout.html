@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<title>Kiểm tra giao diện bàn C08</title>
+<link rel="icon" href="../media/ui/icon-vip.png">
+<style>
+  body {display:flex; gap:12px; margin:0; font:14px monospace; background:#eee}
+  iframe {display:block; border:0}
+  output {display:block; padding:4px}
+</style>
+<body>
+<script type="module">
+  import {paintPile} from '../src/table/view.js?v=16'
+  const bounds = {
+    '.mt-board':[0,0,430,842], '.mt-studio':[0,0,430,298], '.mt-clock':[361,37,64,64],
+    '.mt-return':[6.88,3,41.28,28.4], '.mt-return svg':[16.05,5.74,22.93,22.93],
+    '.mt-studio header':[0,0,430,34.4],
+    '.mt-name svg':[61.89,5.73,9.17,9.17], '.mt-wallet svg':[61.89,19.46,9.17,9.17],
+    '.mt-wallet':[57.31,18.33,66.55,11.45],
+    '.mt-zone-grid':[0,298,430,218], '.mt-rack':[0,516,430,66.5], '.mt-actions':[0,582.5,430,34.4],
+    '.mt-stats':[0,617,430,32], '.mt-roads':[0,649,430,151], '.mt-chat':[0,800,430,42],
+    '[data-zone="5"] strong':[189.4,333.4,51.1,36.7], '[data-zone="5"] small':[188.9,370.1,52.2,16.05],
+    '[data-cmd=switch]':[3.45,398.5,27.5,112.9], '[data-cmd=comm]':[399,398.5,27.5,112.9],
+    '[data-cmd=comm] span':[404.8,439.8,16,30.4],
+    '.mt-main [data-zone="0"]':[34.4,398.5,135.3,112.9], '.mt-main [data-zone="2"]':[173.15,398.5,83.7,112.9],
+    '.mt-main [data-zone="1"]':[260.3,398.5,135.3,112.9], '.mt-main [data-zone="0"] .mt-bar':[161,414,6,94],
+    '.mt-chip[aria-pressed=true]':[22.39,517.73,60.77,60.77], '.mt-chip[data-chip="50000"]':[292.95,525.73,60.77,60.77],
+    '[data-cmd=settings]':[360.59,536.05,40.13,40.13], '[data-cmd=confirm]':[4.58,583.63,138,32.09],
+    '[data-cmd=repeat]':[146,583.63,138,32.09], '[data-cmd=cancel]':[287.44,583.63,138,32.09],
+    '[data-counter=B]':[5,619,37,28], '[data-counter=dragon]':[211,619,37,28],
+    '[data-cmd=ask-b]':[261,619,80,28], '[data-cmd=ask-p]':[345,619,80,28],
+    '[data-cmd=roads]':[408,726,21,21], '[data-cmd=chat]':[7,805,409,32],
+    '[data-road=beads]':[0,649,124,151], '[data-road=big]':[124,649,306,98],
+    '[data-road=eye]':[124,747,101,53], '[data-road=small]':[225,747,103,53],
+    '[data-road=cockroach]':[328,747,102,53],
+  }
+  const sides = [
+    [3.47,82.55,'Tiểu Long','1:15','smallDragon'],
+    [88.89,81.41,'Đại Long','1:30','bigDragon'],
+    [173.16,83.70,'Long Hổ\nđấu','MAX 1:100','side-bets'],
+    [259.73,81.41,'Đại Hổ','1:50','bigTiger'],
+    [344,82.55,'Tiểu Hổ','1:22','smallTiger'],
+  ]
+  sides.forEach(([x,w],i) => {
+    const selector = '.mt-side [data-zone="' + (i+3) + '"]'
+    bounds[selector] = [x,302.70,w,92.38]
+    bounds[selector + ' img'] = [x+1,303.70,w-2,32.1]
+  })
+  const sizes = [[430,932],[412,915],[393,852],[320,568]]
+  // All frames share one browser wallet. Measure headers together, then let
+  // each layout use and return the entire balance before the next gets it.
+  const ready = sizes.map(() => Promise.withResolvers())
+  let previous = Promise.all(ready.map(one => one.promise))
+  for (const [index,[width,height]] of sizes.entries()) {
+    const start = previous
+    const done = Promise.withResolvers()
+    previous = done.promise
+    const box = document.createElement('section')
+    const report = document.createElement('output')
+    const frame = document.createElement('iframe')
+    const size = width + ' × ' + height
+    frame.title = size
+    frame.width = width
+    frame.height = height
+    frame.onload = async () => {
+      const doc = frame.contentDocument
+      const scale = Math.min(width/430,height/842)
+      const dx = (width - scale*430)/2, dy = 0
+      const failed = []
+      function checkBounds(selector,[x,y,w,h]) {
+        const rect = doc.querySelector(selector)?.getBoundingClientRect()
+        const expected = [dx+x*scale,dy+y*scale,w*scale,h*scale]
+        if (!rect || ['x','y','width','height'].some((key,i) => Math.abs(rect[key]-expected[i]) > .6)) {
+          failed.push(selector + ' ' + (rect ? [rect.x,rect.y,rect.width,rect.height].map(n=>n.toFixed(2)) : 'missing'))
+        }
+      }
+      for (const [selector,rect] of Object.entries(bounds)) checkBounds(selector,rect)
+      if ([...doc.querySelectorAll('.mt-board img')].some(img => !img.naturalWidth)) failed.push('images')
+      for (const [name,columns] of Object.entries({beads:5,big:18,eye:12,small:12,cockroach:12})) {
+        const road = doc.querySelector('[data-road=' + name + '] svg')
+        const bounds = road.getBoundingClientRect()
+        const grid = road.firstElementChild
+        const view = grid.viewBox.baseVal
+        if (grid.firstElementChild.getAttribute('d').split('M').length !== columns+5) failed.push(name + ' grid pitch')
+        const marks = [...road.querySelectorAll('g')]
+        if (view.width !== columns || view.height !== 6 || Math.abs(bounds.width/columns - bounds.height/6) > .7 ||
+            !marks.length || marks.some(g => {
+              const rect = g.getBoundingClientRect()
+              const {a,d} = g.getScreenCTM()
+              return Math.abs(a-d) > .001 || rect.left < bounds.left-.1 ||
+                rect.right > bounds.right-bounds.width/columns+.1 || rect.top < bounds.top-.1 || rect.bottom > bounds.bottom+.1
+            })) failed.push(name + ' cells')
+        if (name === 'beads' && (marks.length !== 24 || !road.querySelector('image'))) failed.push('last 24 beads')
+      }
+      const style = selector => frame.contentWindow.getComputedStyle(doc.querySelector(selector))
+      const account = doc.querySelector('.mt-account')
+      const checkAccount = expanded => {
+        const opacity = expanded ? '1' : '0.4'
+        if (account.getAttribute('aria-expanded') !== String(expanded) ||
+            style('.mt-name').opacity !== (expanded ? '1' : '0') ||
+            style('.mt-return svg').opacity !== opacity || style('[data-cmd=menu] svg').opacity !== opacity ||
+            style('.mt-wallet').textShadow !== 'none' ||
+            account.getBoundingClientRect().right >= doc.querySelector('.mt-down').getBoundingClientRect().left ||
+            doc.querySelector('.mt-name').textContent.trim() !== 'PlayerV79' ||
+            doc.querySelector('.mt-wallet').textContent.trim() !== '10,000.00') failed.push('account expanded=' + expanded)
+      }
+      checkAccount(true)
+      if (doc.querySelector('[data-cmd=comm] img') || style('[data-cmd=comm]').backgroundColor !== 'rgba(255, 255, 255, 0.2)') failed.push('Comm')
+      const cells = [...doc.querySelectorAll('.mt-side button')]
+      if (cells.length !== sides.length) failed.push('side count')
+      sides.forEach(([x,w,name,pay,file],i) => {
+        const button = cells[i]
+        if (!button) return
+        const img = button.querySelector('img')
+        const title = button.querySelector('strong')
+        const rate = button.querySelector('small')
+        const duel = i === 2
+        const art = frame.contentWindow.getComputedStyle(img)
+        if (!img.src.endsWith('/' + file + '.png') || art.pointerEvents !== 'none' ||
+            (duel ? art.objectFit !== 'none' || art.objectPosition !== '-172px -6px' ||
+              art.maskImage === 'none' || img.naturalWidth !== 427 || img.naturalHeight !== 99 :
+              art.objectFit !== 'cover' || img.naturalWidth !== 224 || img.naturalHeight !== 56)) failed.push(file + ' art')
+        if (title.innerText !== name || rate.innerText !== pay || button.disabled ||
+            button.getAttribute('aria-label') !== name.replace('\n',' ') + ' ' + pay) failed.push(file + ' control')
+        for (const [node,top] of [[title,duel ? 333.41 : 342.59],[rate,duel ? 370.10 : 360.93]]) {
+          const r = node.getBoundingClientRect()
+          if (Math.abs(r.y-top*scale) > .6 || Math.abs(r.x+r.width/2-dx-(x+w/2)*scale) > .6 ||
+              r.width > (w-2)*scale) failed.push(file + ' text')
+        }
+      })
+      for (const [selector, size, weight] of [
+        ['.mt-name',10.32,'700'],['.mt-wallet',10.32,'700'],['.mt-toggle',10.32,'400'],['[data-counter=tiger] i',13.76,'400'],
+        ['.mt-side strong',12.613,'700'],['.mt-side small',10.32,'700'],['.mt-main strong',17.2,'700'],
+        ['.mt-main small',12.613,'700'],['.mt-totals i',8.027,'400'],['.mt-chip b',16.053,'700'],
+        ['.mt-actions button',14.907,'400']
+      ]) {
+        const font = style(selector)
+        if (!font.fontFamily.startsWith('Arial') || font.fontWeight !== weight ||
+            Math.abs(parseFloat(font.fontSize)-size) > .02) failed.push('font ' + selector)
+      }
+      if (doc.querySelector('[data-cmd=sample],[data-cmd=connect],.mt-session') ||
+          !doc.querySelector('.mt-mode').hidden || /demo/i.test(doc.querySelector('.mt-studio header').textContent)) failed.push('studio controls')
+      const rack = [...doc.querySelectorAll('.mt-chip')].map(chip=>chip.innerText)
+      if (rack.join(' ') !== '2K 5K 10K 20K 50K') failed.push('chip rack')
+      if (style('.mt-notice').pointerEvents !== 'none') failed.push('notice blocks taps')
+      const tap = selector => doc.querySelector(selector).click()
+      function checkFunds(amount) {
+        const text = doc.querySelector('.mt-wallet').textContent.trim()
+        if (text !== amount || !doc.querySelector('.mt-account').getAttribute('aria-label').endsWith(amount)) failed.push('balance ' + text + ' ≠ ' + amount)
+      }
+      report.textContent = size + ' · Đang chờ thu gọn'
+      await new Promise(resolve => setTimeout(resolve, 5500))
+      checkAccount(false)
+      checkBounds('.mt-wallet',[57.31,6.73,82.92,20.14])
+      checkBounds('.mt-wallet svg',[61.95,9.83,13.92,13.92])
+      const wallet = style('.mt-wallet')
+      const zoom = new DOMMatrix(wallet.transform).a
+      if (Math.abs(parseFloat(wallet.fontSize)*zoom-12.38) > .02) failed.push('idle balance font')
+      tap('.mt-wallet')
+      await new Promise(resolve => setTimeout(resolve, 400))
+      checkAccount(true)
+      checkBounds('.mt-wallet',bounds['.mt-wallet'])
+      ready[index].resolve()
+      await start
+      const waitFor = async (test, label) => {
+        const end = performance.now() + 1500
+        while (!test() && performance.now() < end) await new Promise(resolve => setTimeout(resolve, 10))
+        if (!test()) failed.push(label)
+      }
+      const confirm = async () => {
+        tap('[data-cmd=confirm]')
+        await waitFor(() => doc.querySelector('.mt-notice.success:not([hidden])') &&
+          !doc.querySelector('.mt-added:not(:empty)'), 'wallet confirmation')
+      }
+      await waitFor(() => doc.querySelector('.mt-wallet span')?.textContent === '10,000.00', 'initial balance')
+      const player = '.mt-main [data-zone="0"]', banker = '.mt-main [data-zone="1"]'
+      const [zone,other] = width === 412 || width === 320 ? [banker,player] : [player,banker]
+      const pile = doc.querySelector(zone + ' .mt-pile')
+      const print = [...doc.querySelectorAll('.mt-zone strong, .mt-zone small')]
+      const initial = print.map(el=>el.getBoundingClientRect())
+      const checkChip = (cell,value) => {
+        const disc = doc.querySelector(cell+' .mt-bet-chip use')
+        const ref = disc.getAttribute('href')
+        disc.closest('.mt-pile').getAnimations().forEach(a => a.finish())
+        // The rotated rim marks expand <use>'s geometric bounds in Chromium.
+        // Measure the painted circle in the SVG viewport instead.
+        const svg = disc.ownerSVGElement
+        const r = svg.getBoundingClientRect()
+        const diameter = 2 * Number(doc.querySelector('#mt-chip-face circle').getAttribute('r'))
+          * r.width / svg.viewBox.baseVal.width
+        if (value ? ref !== '#mt-disc-'+value || !doc.querySelector(ref) ||
+            !disc.getClientRects().length || Math.abs(diameter/scale-36.7)>.2 ||
+            Math.abs(r.height-r.width)>.2 : ref || disc.getClientRects().length) {
+          failed.push('chip face '+cell+' '+value)
+        }
+      }
+      const tie = '.mt-main [data-zone="2"]'
+      if (doc.querySelector(tie).innerText.includes('TIE') ||
+          doc.querySelector(tie+' strong').innerText !== 'Hòa' || doc.querySelector(tie+' small').innerText !== '1:8' ||
+          doc.querySelector(tie).disabled || !doc.querySelector('.mt-tie').hidden) failed.push('open tie')
+      const checkPile = (delta,saved) => {
+        const [top,bottom] = pile.children
+        if (pile.hidden !== (!delta && !saved) || top.textContent !== delta || bottom.textContent !== saved ||
+            !!top.offsetWidth !== !!delta || !!bottom.offsetWidth !== !!saved) failed.push('pile ' + delta + '/' + saved)
+      }
+      if (doc.querySelectorAll('.mt-chip svg use').length !== 5) failed.push('chip artwork')
+      if (style('.mt-chip[aria-pressed=true] b').color !== 'rgb(39, 39, 39)') failed.push('chip text')
+      tap('.mt-chip[data-chip="5000"]')
+      tap(zone)
+      checkPile('5,000','')
+      checkFunds('5,000.00')
+      checkChip(zone,5000)
+      if (style(zone+' .mt-added').backgroundColor !== 'rgb(37, 37, 37)' ||
+          style(zone+' .mt-added').color !== 'rgb(255, 255, 255)' ||
+          Math.abs(pile.firstElementChild.offsetWidth-46)>1) failed.push('pending chip')
+      tap('[data-cmd=cancel]')
+      checkFunds('10,000.00')
+      tap('.mt-chip[data-chip="2000"]')
+      tap(zone)
+      checkPile('2,000','')
+      checkFunds('8,000.00')
+      checkChip(zone,2000)
+      const checkOpposite = () => {
+        tap(other)
+        const notice = doc.querySelector('.mt-notice')
+        if (!notice.matches('.opposite:not([hidden])') || notice.innerText !== 'Không thể cược hai cửa đối nghịch' ||
+            !notice.querySelector('img').hidden || !doc.querySelector(other+' .mt-pile').hidden ||
+            style('.mt-notice').pointerEvents !== 'none') failed.push('opposite bet')
+      }
+      checkOpposite()
+      checkPile('2,000','')
+      tap('[data-cmd=repeat]')
+      if (!doc.querySelector('.mt-notice').hidden) failed.push('stale conflict')
+      checkPile('4,000','')
+      checkFunds('6,000.00')
+      tap('[data-cmd=cancel]')
+      checkFunds('10,000.00')
+      checkPile('','')
+      checkChip(zone,null)
+      if (!doc.querySelector('[data-cmd=confirm]').disabled) failed.push('cancel')
+      tap(zone)
+      if (doc.querySelector('.mt-notice.success')) failed.push('success before confirmation')
+      await confirm()
+      const success = doc.querySelector('.mt-notice.success:not([hidden])')
+      if (success?.innerText !== 'Đặt cược thành công' || !success.querySelector('img').hidden ||
+          style('.mt-notice').color !== 'rgb(255, 255, 255)' || !style('.mt-notice').backgroundImage.includes('linear-gradient') ||
+          success.offsetHeight !== 42 || success.scrollWidth > success.clientWidth) failed.push('confirmation notice')
+      checkOpposite()
+      checkPile('','2,000')
+      checkFunds('8,000.00')
+      const center = el => {
+        const r = el.getBoundingClientRect()
+        return [r.left+r.width/2,r.top+r.height/2]
+      }
+      const aligned = (a,b) => center(a).every((n,i) => Math.abs(n-center(b)[i]) < .25)
+      checkChip(zone,2000)
+      if (!aligned(pile.querySelector('svg'),doc.querySelector(zone)) ||
+          !aligned(pile.querySelector('svg'),pile.querySelector('.mt-stake'))) failed.push('confirmed center')
+      tap('[data-cmd=repeat]')
+      checkPile('2,000','2,000')
+      const [added,saved] = pile.children
+      if (Math.abs(added.offsetWidth-46)>1 || Math.abs(saved.offsetWidth-46)>1 ||
+          Math.abs(pile.offsetHeight-38)>1 || added.offsetTop >= saved.offsetTop ||
+          style('.mt-added').backgroundColor !== 'rgb(37, 37, 37)' ||
+          style('.mt-stake').backgroundColor !== 'rgb(239, 184, 7)') failed.push('two label geometry')
+      if (doc.querySelector('[data-cmd=repeat]').innerText.trim() !== 'X2' ||
+          !doc.querySelector('[data-cmd=repeat] img').offsetWidth) failed.push('X2 icon')
+      for (const [action,rgb] of [['confirm','255, 195, 0'],['repeat','255, 225, 128'],['cancel','128, 119, 94']]) {
+        if (!style('[data-cmd='+action+']').backgroundImage.includes(rgb)) failed.push(action+' color')
+      }
+      tap('[data-cmd=cancel]')
+      checkPile('','2,000')
+      tap('.mt-chip[data-chip="5000"]')
+      tap(zone)
+      checkPile('5,000','2,000')
+      checkFunds('3,000.00')
+      checkChip(zone,5000)
+      tap('[data-cmd=cancel]')
+      checkFunds('8,000.00')
+      checkChip(zone,2000)
+      tap(zone)
+      await confirm()
+      checkPile('','7,000')
+      checkFunds('3,000.00')
+      checkChip(zone,5000)
+      tap('.mt-chip[data-chip="50000"]')
+      const narrow = '.mt-side [data-zone="4"]'
+      tap(narrow)
+      checkFunds('3,000.00')
+      if (doc.querySelector('.mt-notice').innerText !== 'Số dư không đủ') failed.push('insufficient funds')
+      checkChip(narrow,null)
+      // Measure an oversized label without funding the slip from the test tab.
+      const sample = doc.querySelector(narrow+' .mt-pile')
+      paintPile(sample,0,1000000,50000)
+      const large = doc.querySelector(narrow+' .mt-added')
+      if (large.textContent !== '1,000,000' || large.offsetWidth > doc.querySelector(narrow).clientWidth) failed.push('large stake')
+      checkChip(narrow,50000)
+      paintPile(sample,0)
+      tap('[data-cmd=settings]')
+      tap('[data-value="500"]')
+      tap(tie)
+      checkChip(tie,500)
+      for (const i of [3,4,5,6,7]) {
+        const cell = '[data-zone="'+i+'"]'
+        tap(cell)
+        checkChip(cell,500)
+      }
+      await confirm()
+      checkFunds('0.00')
+      tap('[data-cmd=repeat]')
+      checkFunds('0.00')
+      if (doc.querySelector('.mt-notice').innerText !== 'Số dư không đủ' ||
+          doc.querySelector('.mt-added:not(:empty)')) failed.push('unfunded X2')
+      for (const cell of doc.querySelectorAll('.mt-zone')) {
+        const token = cell.querySelector('.mt-pile')
+        if (cell.matches(other)) {
+          if (!token.hidden) failed.push('opposite after X2')
+          continue
+        }
+        token.getAnimations().forEach(a => a.finish())
+        const face = token.querySelector('svg')
+        if (!aligned(token,cell) || !aligned(face,token.querySelector('.mt-stake')) ||
+            token.offsetWidth > cell.clientWidth) failed.push('chip alignment '+cell.dataset.zone)
+      }
+      if (print.some((el,i) => {
+        const r = el.getBoundingClientRect()
+        return ['x','y','width','height'].some(k => Math.abs(initial[i][k]-r[k]) > .1)
+      })) failed.push('printed zone moved')
+      tap('[data-cmd=cancel]')
+      tap('[data-cmd=menu]')
+      const menu = doc.querySelector('dialog[open]')
+      if (!menu?.innerText.includes('Bàn mô phỏng') || /demo/i.test(menu.innerText)) failed.push('table menu')
+      menu?.close()
+      // Unmount before any simulated results can change this tab's wallet.
+      const left = new Promise(resolve => frame.contentWindow.addEventListener('hashchange', resolve, {once:true}))
+      tap('.mt-return')
+      await left
+      await waitFor(() => doc.querySelector('.sexy-balance')?.innerText === '10,000.00', 'wallet refund')
+      if (doc.querySelector('.sexy-balance')?.innerText !== '10,000.00') failed.push('aborted round')
+      tap('[data-table="baccarat-c08"]')
+      checkFunds('10,000.00')
+      report.textContent = size + (failed.length ? ' FAIL ' + failed.join(', ') : ' PASS')
+      done.resolve()
+    }
+    frame.src = '../#sexy/baccarat-c08'
+    box.append(report,frame)
+    document.body.append(box)
+  }
+</script>
+</body>
+</html>

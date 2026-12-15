@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card result stack">
+  <h1>{{ title }}</h1>
+  {% if member %}
+    <p>Gửi riêng liên kết cho <strong>{{ member }}</strong>. Liên kết dùng một lần trong 30 phút, thay thế liên kết cũ.</p>
+    {% if local %}<div class="notice">Chỉ mở được trên máy này. Dùng cửa sổ riêng tư để giữ phiên đăng nhập admin tổng.</div>{% endif %}
+  {% else %}
+    <p>Khách hàng · <strong>{{ customer }}</strong></p>
+    <div class="notice">Hãy lưu key ngay. Sau khi rời trang, bạn chỉ xem được 5 ký tự cuối.</div>
+  {% endif %}
+  <output id="value" class="mono">{{ value }}</output>
+  <div class="actions"><a href="{% if member %}/accounts/{% else %}/{% endif %}">Quay lại</a>
+    <button type="button" class="primary" id="copy">Sao chép {% if member %}liên kết{% else %}key{% endif %}</button>
+  </div>
+</section>
+{% endblock %}

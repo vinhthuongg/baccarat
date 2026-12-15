@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<base href="../">
+<title>DOM máy tính · Bàn C06</title>
+<link rel="icon" href="media/ui/icon-vip.png">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/table.css?v=16">
+<link rel="stylesheet" href="desktop.css">
+<style>
+  body { display:flex; gap:16px; margin:0; font:14px Arial; background:#222; color:white }
+  #source { position:fixed; top:0; left:-900px; width:410px }
+  #source li { width:40px; height:50px }
+  #desk-test { width:410px; flex:none }
+  [data-road-kind] > svg { display:block; width:100%; height:100%; text-anchor:middle; font-weight:bold }
+  .mt-screen, .mt-board { position:relative; inset:auto; width:430px; height:842px }
+  output { display:block; padding:10px }
+</style>
+<div id="source">
+  <div id="currentGameTable">Baccarat C06</div>
+  <div id="currentShoeRound">Trò chơi 26322 / 41</div>
+  <button id="betLimitBtn"><span id="minBet">10</span>-<span id="maxBet">1,000,000</span></button>
+  <div id="betBoxPlayer"><i class="info_money">740.4K</i><i class="info_people">1077</i><i class="info_bar_number">26%</i><span class="amount_sum">9999</span></div>
+  <div id="betBoxBanker"><i class="info_money">2.1M</i><i class="info_people">1490</i><i class="info_bar_number">74%</i></div>
+  <div id="betBoxTie"><i class="info_money">133.3K</i><i class="info_people">356</i></div>
+  <div id="infoStatistics1">
+    <span id="bankerCount">23</span><span id="playerCount">17</span>
+    <span id="tieCount">1</span><span id="totalCount">41</span>
+    <span hidden><span id="bankerPairCount">3</span><span id="playerPairCount">2</span></span>
+    <span id="smallTigerCount">2</span><span id="bigTigerCount">1</span>
+    <span id="tigerDragonCount">1</span><span id="smallDragonCount">2</span><span id="bigDragonCount">2</span>
+  </div>
+  <div id="gameWinnerPlayer" class="result_left result_win_blue">
+    <span id="playerHandValue">9</span>
+    <ul>
+      <li id="player1stCardAnime" class="h09 animation_poker_flipped"></li>
+      <li id="player2ndCardAnime" class="c10 animation_poker_flipped"></li>
+      <li id="player3rdCardAnime" class="poker_back" hidden></li>
+    </ul>
+  </div>
+  <div id="gameWinnerBanker" class="result_right">
+    <span id="bankerHandValue">5</span>
+    <ul>
+      <li id="banker1stCardAnime" class="s07 animation_poker_flipped"></li>
+      <li id="banker2ndCardAnime" class="d08 animation_poker_flipped"></li>
+      <li id="banker3rdCardAnime" class="poker_back" hidden></li>
+    </ul>
+  </div>
+</div>
+<section id="desk-test">
+  <output>Đang kiểm tra</output>
+  <div class="primary-road"><div id="beads-grid"></div><div id="big-grid"></div></div>
+  <div id="derived"><div id="eye-grid"></div><div id="small-grid"></div><div id="cockroach-grid"></div></div>
+</section>
+<main></main>
+<script>
+  const maxStudioDelay = 30000
+  window.ROAD_PREVIEWS = {}
+</script>
+<script src="roads-wire.js"></script>
+<script src="result-wire.js"></script>
+<script src="statistics-wire.js"></script>
+<script src="desktop-roads.js"></script>
+<script src="studio-dom.js"></script>
+<script>
+  const sender = {roads:BaccaratWire, result:BaccaratResult, counts:BaccaratStatistics}
+</script>
+<script type="module">
+  import {tableView,createView} from './src/table/view.js?v=16'
+  import {parseHandle,watchTrack} from './src/table/feed.js?v=16'
+  const byId = id => document.getElementById(id)
+  const report = document.querySelector('output')
+  let checks = 0
+  function check(ok, label) {
+    if (!ok) {
+      report.textContent = 'FAIL · ' + label
+      throw Error(label)
+    }
+    checks++
+  }
+  // Public visible cells from the desktop C06 sample. Column IDs are historical,
+  // while the CSS grid starts at 1 even after a road has scrolled.
+  const sample = {
+    beads:[3,'BSBPGB PPBBHS BBBBBP BBPPP.'],
+    big:[12,'S..... B..... P..... GB.... PP.... BBH... S..... BBBBB. P..... BB.... PPP...'],
+    eye:[0,'P..... BBB... PPPPPP BB...P PP...P BBB..P PPPP.P BBB..P PPPP.P B..... P.....'],
+    small:[2,'PP.... BBBBBB P....B B....B PPPP.B B....B PPP... BB.... P..... B..... P..... BB.... PP.... B.....'],
+    cockroach:[0,'P..... B..... PP.... B..... PPPPPP B....P PPPP.P B..P.P PP.P.. B..... P..... BB.... PPPP.. BB....'],
+  }
+  function fill(board, start, columns) {
+    const root = byId(board.id) ?? byId('source').appendChild(document.createElement('div'))
+    root.id = board.id
+    root.replaceChildren()
+    columns.split(' ').forEach((col,x) => [...col].forEach((v,y) => {
+      if (v === '.') return
+      const cell = document.createElement('div')
+      cell.id = board.id + 'AllRoadGrid_' + (start+x) + '_' + y
+      cell.style.gridArea = (y+1) + '/' + (x+1)
+      const color = {B:'red',P:'blue',T:'green'}[v]
+      const special = {S:'sd',G:'bt',H:'st'}[v]
+      if (board.prefix) cell.className = board.prefix + '_' + color
+      else if (board.kind === 'big') cell.className = 'road_big_' + (special || {B:'banker',P:'player'}[v])
+      else {
+        cell.className = special ? 'road_dt_' + special : 'road_dot_' + color
+        const text = cell.appendChild(document.createElement('div'))
+        text.className = 'road_text_default'
+        text.textContent = special ? '' : v
+      }
+      root.append(cell)
+    }))
+  }
+  const {roads,result,counts} = sender
+  for (const board of roads.boards) fill(board,...sample[board.kind])
+  document.querySelector('main').innerHTML = tableView('C06')
+  const root = document.querySelector('.mt-board')
+  const paint = createView(root,'C06')
+  const track = new EventTarget()
+  let raw = '', at = Date.now()-250, state
+  track.getCaptureHandle = () => ({handle:raw})
+  track.stop = () => {}
+  const stop = watchTrack(track,'C06',(next,reason) => {state=next;paint(next,reason)},()=>{})
+  studioDom.attach(track)
+  const id = 'a'.repeat(32) + '.12345678-b9fd-4fd0-9014-4fe111111111'
+  function publish(seconds=0, win=1) {
+    const wires = roads.boards.map(board => roads.pack(board,roads.encode(board,byId(board.id))))
+    const totals = counts.pools(document,['Player','Banker','Tie'].map(key=>byId('betBox'+key)))
+    raw = JSON.stringify(['baccarat-dom/8',id,++at,true,seconds,null,...wires,
+      result.read(byId('source')),counts.read(byId('infoStatistics1')),win,255,seconds ? 255 : 0,
+      false,byId('currentGameTable').innerText,byId('currentShoeRound').innerText,0,totals])
+    check(raw.length<=1024,'capture handle size')
+    track.dispatchEvent(new Event('capturehandlechange'))
+  }
+  function compare() {
+    const desk = studioDom.state
+    for (const [i,board] of roads.boards.entries()) {
+      const cells = roads.decode(board,desk.roads[i])
+      const kind = board.kind
+      check(JSON.stringify(cells) === JSON.stringify(state.boards[kind]), kind+' receivers')
+      const host = byId(kind+'-grid')
+      BaccaratRoads.render(host,'baccarat-c06',kind,{[kind]:cells})
+      check(host.querySelectorAll('g').length === cells.length,kind+' desktop count')
+      for (const panel of [host,root.querySelector('[data-road='+kind+']')]) {
+        const marks = [...panel.querySelectorAll('g')]
+        check(marks.length && marks.every(mark=>{
+          const {a,d} = mark.getScreenCTM()
+          return a>0 && Math.abs(a-d)<.001
+        }),kind+' aspect ratio')
+      }
+    }
+  }
+  publish()
+  check(state?.round === '41' && state.shoe === '26322' && state.table === 'C06','localized shoe')
+  check(state.stats.join() === '23,17,1,41,3,4' && !state.pairs,'visible stats')
+  check(state.result.winner === 'P' && state.result.hands.flatMap(h=>h.cards).join() === '9♥,10♣,,7♠,8♦,','visible cards')
+  check(root.querySelectorAll('.mt-card').length === 4 && !root.querySelector('.mt-win').hidden,'hidden third cards')
+  check(root.querySelectorAll('.mt-zone:disabled').length === 8,'locked during reveal')
+  check(root.querySelector('.mt-mode').hidden,'no badge when connected')
+  check(state.limit === '10-1M' && studioDom.state.pools.limit === state.limit,'source limits')
+  check(JSON.stringify(state.metrics) === JSON.stringify(studioDom.state.pools.metrics),'pool parity')
+  check(state.metrics[0].join('/') === '740.4K/1077/26%' && state.metrics[1].join('/') === '2.1M/1490/74%' &&
+    state.metrics[2].join('/') === '133.3K/356/','only public numbers')
+  check(studioDom.state.shoeRound === 'Trò chơi 26322 / 41' && JSON.stringify(studioDom.state.result) === JSON.stringify(state.result),'desktop hands')
+  for (const [kind,n] of Object.entries({beads:23,big:22,eye:36,small:32,cockroach:34})) {
+    const cells = state.boards[kind]
+    check(cells.length === n && cells[0].x === 0 && cells[0].y === 0,kind+' CSS coordinates')
+  }
+  check(state.boards.beads[1].special === 'small-dragon' && state.boards.big[3].special === 'big-tiger','side marks')
+  compare()
+  const initial = raw
+  byId('player1stCardAnime').className = 'h09'
+  byId('gameWinnerPlayer').className = 'result_left'
+  publish(0,0)
+  check(state.result.hands[0].cards[0] === '?' && !raw.includes('h09') && root.querySelector('.mt-win').hidden,'unturned rank')
+  byId('player3rdCardAnime').hidden = false
+  byId('player3rdCardAnime').className = 's06 animation_poker_flipped_horizontal'
+  byId('player1stCardAnime').className = 'h09 animation_poker_flipped'
+  byId('playerHandValue').textContent = '5'
+  byId('gameWinnerPlayer').classList.add('result_tie_green')
+  const first = byId('bigRoad').firstElementChild
+  first.className = 'road_big_sd_good'
+  first.innerHTML = '<i class="road_tie_center"></i><b class="road_text_green">2</b>'
+  publish(0,4)
+  check(state.result.winner === 'T' && state.result.hands[0].cards[2] === '6♠' && root.querySelector('.mt-win').hidden,'tie')
+  check(!root.querySelector('.mt-tie').hidden,'desktop result shows TIE')
+  check(state.boards.big[0].good && state.boards.big[0].tieMarks === 1 && state.boards.big[0].tieLabel === '2','highlight and tie')
+  byId('currentShoeRound').textContent = 'Trò chơi 26322 / 42'
+  byId('gameWinnerPlayer').hidden = byId('gameWinnerBanker').hidden = true
+  publish(15,0)
+  check(!root.querySelector('.mt-rack').inert && root.querySelectorAll('.mt-zone:enabled').length===8,'chip buttons open')
+  check(!state.result && state.round === '42' && root.querySelector('.mt-result').hidden,'next round')
+  check(root.querySelector('.mt-tie').hidden,'remove desktop TIE')
+  const current = raw
+  raw = initial
+  track.dispatchEvent(new Event('capturehandlechange'))
+  check(state.round === '42' && studioDom.state.seconds === 15,'ignore older frame')
+  check(parseHandle(current,'C06',at+25000) === null,'expired')
+  for (const board of roads.boards) fill(board,18,Array(board.columns).fill('BPBPBP').join(' '))
+  publish(14,0)
+  compare()
+  check(roads.boards.every(b=>state.boards[b.kind].length === b.columns*6),'all roads at capacity')
+  byId('currentGameTable').textContent = 'Baccarat C08'
+  publish(13,0)
+  check(!state && !root.querySelector('.mt-roads g'),'other table cleared')
+  byId('currentGameTable').textContent = 'Baccarat C06'
+  byId('currentShoeRound').textContent = 'Trò chơi 26322 / 41'
+  byId('gameWinnerPlayer').hidden = byId('gameWinnerBanker').hidden = false
+  byId('gameWinnerPlayer').className = 'result_left result_win_blue'
+  byId('player3rdCardAnime').hidden = true
+  byId('playerHandValue').textContent = '9'
+  for (const board of roads.boards) fill(board,...sample[board.kind])
+  publish()
+  compare()
+  stop()
+  studioDom.attach(null)
+  report.textContent = 'PASS · ' + checks + ' checks · C06'
+</script>
+</html>

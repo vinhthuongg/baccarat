@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Baccarat · Bảng điều khiển</title>
+  <link rel="icon" href="assets/logo.png">
+  <link rel="stylesheet" href="web/control/tool.css">
+  <script defer src="web/shared/settlement.js"></script>
+  <script defer src="web/lobby/lobby-data.js"></script>
+  <script defer src="web/studio/studio-tab.js"></script>
+  <script defer src="web/studio/studio-delay.js?v=116"></script>
+  <script defer src="dom-bridge/roads-wire.js"></script>
+  <script defer src="dom-bridge/result-wire.js"></script>
+  <script defer src="dom-bridge/statistics-wire.js"></script>
+  <script defer src="dom-bridge/notice-wire.js"></script>
+  <script defer src="web/studio/studio-dom.js?v=8"></script>
+  <script defer src="desktop/vendor/qr.js"></script>
+  <script defer src="desktop/mobile-host.js"></script>
+  <script defer src="web/shared/wagers.js"></script>
+  <script defer src="desktop/wifi-ledger.js"></script>
+  <script defer src="desktop/wifi-host.js"></script>
+  <script defer src="desktop/mobile-controls.js"></script>
+  <script defer src="web/control/tool.js?v=129"></script>
+</head>
+<body>
+  <main>
+    <section aria-labelledby="profile-heading">
+      <h2 id="profile-heading"><i aria-hidden="true">&#xE77B;</i>Hồ sơ mô phỏng</h2>
+      <div class="body">
+        <form id="home-name-form"><label for="home-name">Tên trang chủ V79</label>
+          <div class="row"><input id="home-name" maxlength="40" placeholder="V79 Mẫu" autocomplete="off">
+            <button><i aria-hidden="true">&#xE70F;</i>Lưu tên</button></div>
+        </form>
+        <form id="name-form"><label for="display-name">Tên hiển thị trên Sexy</label>
+          <div class="row"><input id="display-name" maxlength="40" placeholder="Khách" autocomplete="off">
+            <button><i aria-hidden="true">&#xE70F;</i>Lưu tên</button></div>
+        </form>
+        <form id="balance-form"><label for="amount">Số dư mô phỏng</label>
+          <div class="row"><input id="amount" inputmode="decimal" placeholder="∞" autocomplete="off">
+            <button><i aria-hidden="true">&#xE8C7;</i>Lưu số dư</button></div>
+        </form>
+        <output id="profile-status" role="status"></output>
+      </div>
+    </section>
+    <section aria-labelledby="stream-heading">
+      <h2 id="stream-heading"><i aria-hidden="true">&#xE8B2;</i>Phát video</h2>
+      <div class="body">
+        <label for="mode">Nguồn video</label>
+        <select id="mode"><option value="live">Chia sẻ tab</option><option value="file">Video trên máy</option></select>
+        <input type="file" accept="video/*" id="video-file" hidden>
+        <label class="delay" for="delay">Độ trễ <output id="delay-value" for="delay">0 s</output></label>
+        <input type="range" id="delay" min="0" max="30000" step="10" value="0" autocomplete="off">
+        <div class="buttons"><button id="play" class="primary"><i aria-hidden="true">&#xE768;</i>Phát luồng</button>
+          <button id="stop" disabled><i aria-hidden="true">&#xE71A;</i>Dừng</button></div>
+        <p class="wifi-note">Người quét mã trên cùng mạng có thể xem hai tên, dùng chung ví mô phỏng và xem video khi đang phát.</p>
+        <output id="stream-status" role="status"></output>
+        <a href="DOM-Bridge.zip" download class="bridge-link">Tải tiện ích đồng bộ cho Chrome hoặc Edge</a>
+      </div>
+    </section>
+    <section class="table-link" aria-labelledby="table-heading">
+      <h2 id="table-heading"><i aria-hidden="true">&#xE71B;</i>Mở màn hình</h2>
+      <div class="body">
+        <div class="buttons" id="wallet-views">
+          <button id="open-home" aria-controls="wifi-panel" aria-pressed="false"><i aria-hidden="true">&#xE80F;</i>Mở trang chủ</button>
+          <button id="open-sexy" aria-controls="wifi-panel" aria-pressed="false"><i aria-hidden="true">&#xE8EA;</i>Mở Sexy</button>
+        </div>
+        <div id="viewers" hidden>
+          <label for="sexy-view">Cửa sổ Sexy trên máy này</label>
+          <select id="sexy-view"><option value="mobile">Di động</option><option value="pc">PC</option></select>
+        </div>
+      </div>
+    </section>
+    <section id="wifi-panel" aria-labelledby="wifi-heading" hidden>
+      <h2 id="wifi-heading"><i aria-hidden="true">&#xE701;</i>Xem qua Wi-Fi
+        <span id="wifi-count" hidden></span>
+      </h2>
+      <div class="body">
+        <div class="wifi-details">
+          <p id="wifi-status" role="status"></p>
+          <div id="wifi-address" hidden>
+            <section class="wifi-code" aria-labelledby="wifi-screen">
+              <canvas id="wifi-qr" aria-labelledby="wifi-screen" hidden></canvas>
+              <div>
+                <h3 id="wifi-screen" aria-live="polite"></h3>
+                <a id="wifi-link" target="_blank" rel="noopener noreferrer"></a>
+                <button id="wifi-copy">Sao chép liên kết</button>
+              </div>
+            </section>
+            <div class="wifi-actions">
+              <p class="wifi-note">Các thiết bị dùng chung số dư mô phỏng. Chỉ chia sẻ mã với người bạn tin cậy.</p>
+              <button id="wifi-off">Tắt chia sẻ Wi-Fi</button>
+            </div>
+          </div>
+          <button id="wifi-retry" hidden>Bật chia sẻ Wi-Fi</button>
+        </div>
+      </div>
+    </section>
+    <section id="mobile-framing" aria-labelledby="framing-heading" hidden>
+      <h2 id="framing-heading"><i aria-hidden="true">&#xE7A8;</i>Căn hình trên di động
+        <span id="framing-mode">Tự động</span>
+      </h2>
+      <div class="body">
+        <div class="preview-wrap">
+          <canvas id="mobile-preview" width="430" height="298" aria-label="Video trên di động" hidden></canvas>
+          <p id="preview-hint">Phát video để căn khung hình.</p>
+        </div>
+        <div class="framing-controls">
+          <label for="mobile-zoom">Thu phóng <output id="mobile-zoom-value" for="mobile-zoom">100%</output></label>
+          <input type="range" id="mobile-zoom" min="100" max="400" value="100" disabled>
+          <label for="mobile-x">Trái / phải <output id="mobile-x-value" for="mobile-x">0%</output></label>
+          <input type="range" id="mobile-x" min="-100" max="100" value="0" disabled>
+          <label for="mobile-y">Lên / xuống <output id="mobile-y-value" for="mobile-y">0%</output></label>
+          <input type="range" id="mobile-y" min="-100" max="100" value="0" disabled>
+          <div class="buttons">
+            <button id="mobile-center" disabled>Căn giữa</button>
+            <button id="mobile-auto" disabled><i aria-hidden="true">&#xE72C;</i>Căn tự động</button>
+          </div>
+          <p id="framing-tip">Kéo video để căn hình. Khung hình trên PC giữ nguyên.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
