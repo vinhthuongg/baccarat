@@ -4,8 +4,7 @@
 
 Từ ngày 15/12/2026, mở [trang quản lý key](https://27.102.128.151:9443/login/) hoặc nhấp đúp `mo-quan-ly-key.bat`. Dùng tài khoản và mật khẩu đã có. Các phiên đăng nhập và liên kết thiết lập mật khẩu cũ không được chuyển. Nếu cần, đăng nhập bằng superadmin để tạo liên kết mới cho admin.
 
-- Bản VPS đầu tiên ở `dist\vps\Baccarat.exe`. Bản mới tạo bằng `build.bat` nằm ở `dist\Baccarat.exe`. Thoát bản cũ ở khay hệ thống trước khi mở bản VPS. Trên cùng tài khoản Windows, hai bản dùng chung thông tin kích hoạt đã lưu.
-- Để chỉ build bản riêng, chạy `powershell.exe -NoProfile -File .\desktop\build.ps1 -LicenseServer https://27.102.128.151:9443 -OutputDirectory dist\vps` từ thư mục dự án. Nếu gọi trực tiếp `desktop/build.ps1` mà bỏ tham số máy chủ, bản build sẽ dùng máy cũ.
+- Từ bản 1.1.31, `Baccarat.exe` không dùng dịch vụ này. Cấp, khóa hoặc gia hạn key chỉ ảnh hưởng đến những bản cũ có tích hợp cấp phép. Các tài khoản quản trị vẫn cần đăng nhập.
 - Chỉ quản lý key trên VPS. Dữ liệu Windows được giữ lại tại thời điểm chuyển máy và không tiếp tục đồng bộ. Hai tệp `dung-quan-ly-key.bat` và `sao-luu-key.bat` chỉ tác động lên bản Windows. Không dùng bản này để cấp hoặc khóa key mới.
 - Trên VPS, dịch vụ `baccarat-keys` tự khởi động cùng hệ thống. Mã nguồn ở `/opt/baccarat-keys/app`, dữ liệu ở `/var/lib/baccarat-keys`. Nginx nhận HTTPS cổng 9443 rồi chuyển tới cổng nội bộ 8791. Chứng chỉ IP dùng chung lịch gia hạn sẵn có. Kiểm tra bằng `systemctl status baccarat-keys nginx toolvip-cert-renew.timer`.
 
@@ -74,17 +73,11 @@ export KEY_DOMAIN="ten-mien-quan-tri-cua-ban"
 3. Lưu hai biến môi trường trong cấu hình dịch vụ khởi động tự động. Máy chủ chỉ lắng nghe 127.0.0.1:8791. Cần cấu hình Nginx hoặc Caddy trên cùng VPS, DNS, chứng chỉ HTTPS và tường lửa trước khi cho máy khách kết nối. Proxy phải đặt đúng Host, ghi đè X-Forwarded-Proto bằng https và X-Forwarded-For bằng IP thực của kết nối. Không đưa cổng 8791 ra Internet. Giới hạn các đường dẫn quản trị cho VPN hoặc IP quản trị và giới hạn tần suất truy cập API tại proxy. Xem [danh sách kiểm tra triển khai Django](https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/).
 4. Kiểm tra đăng nhập, số key, khóa công khai, cấp và thu hồi key, khôi phục và sao lưu định kỳ trước khi chuyển máy khách sang tên miền mới. Tạo lại liên kết thiết lập còn dở. Bản hiện tại chạy một tiến trình Waitress và SQLite. Khi tăng tải cần đánh giá PostgreSQL, bộ nhớ đệm chung và kiểm thử tải.
 
-## Build ứng dụng sau khi chuyển máy chủ
+## Sau khi chuyển máy chủ
 
-Lệnh dưới chạy trong PowerShell ở thư mục gốc dự án. Thay địa chỉ HTTPS bằng tên miền thực tế trước khi chạy. Bản build dùng khóa công khai `desktop/license-public.bin` đã lưu trong dự án. Giữ nguyên khóa ký khi phục hồi lên VPS và đối chiếu khóa công khai trước khi phát hành. Chỉ phân phối bản EXE trỏ tới máy chủ đã thiết lập HTTPS, không gửi máy chủ quản trị kèm ứng dụng.
+Cập nhật liên kết đăng nhập trong `mo-quan-ly-key.bat`. Các bản cũ đã nhúng địa chỉ máy chủ cần tiếp tục truy cập được địa chỉ đó. Giữ nguyên khóa ký khi phục hồi. Công cụ `deploy/transfer.py` đối chiếu khóa công khai với `desktop/license-public.bin`. Bản Windows từ 1.1.31 được [build độc lập](../README.md#bắt-đầu-trên-windows).
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\desktop\build.ps1 -LicenseServer "https://ten-mien-quan-tri-cua-ban" -OutputDirectory .\dist\vps
-```
-
-`build.bat` tạo bản phát hành kết nối VPS hiện tại. Khi đổi máy chủ, cập nhật cả địa chỉ trong `build.bat` và liên kết đăng nhập trong `mo-quan-ly-key.bat`. Để thử ứng dụng với máy chủ và khóa tạm, chạy `powershell.exe -NoProfile -File .\scripts\check.ps1 -Ui` từ thư mục gốc sau khi [chuẩn bị môi trường](../README.md#kiểm-tra-trước-khi-bàn-giao).
-
-## Giao tiếp với ứng dụng
+## Giao tiếp với ứng dụng phiên bản cũ
 
 - POST /api/v1/activate/ để liên kết thiết bị lần đầu. POST /api/v1/verify/ để kiểm tra định kỳ. Chỉ gửi JSON gồm ba chuỗi **key**, **device**, **nonce**. Dùng mã cài đặt ngẫu nhiên, ổn định cho device và mã ngẫu nhiên mới cho nonce, mỗi chuỗi từ 16 đến 128 ký tự chữ ASCII, số, gạch ngang hoặc gạch dưới. Không gửi mật khẩu, dữ liệu ngân hàng hoặc thông tin phần cứng cá nhân.
 - Key bắt đầu tính hạn khi kích hoạt lần đầu. Gỡ máy không thay đổi ngày hết hạn. Gia hạn key hết hạn tính từ thời điểm gia hạn. Khóa key có hiệu lực từ lần xác minh tiếp theo. Giấy phép đã ký còn dùng được ngoại tuyến tối đa 24 giờ hoặc đến ngày hết hạn, tùy mốc nào đến trước.

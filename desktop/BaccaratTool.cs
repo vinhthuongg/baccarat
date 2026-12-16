@@ -16,7 +16,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Baccarat")]
 [assembly: AssemblyDescription("Bảng điều khiển Baccarat")]
-[assembly: AssemblyVersion("1.1.30.0")]
+[assembly: AssemblyVersion("1.1.31.0")]
 
 internal static partial class BaccaratTool {
     // Both loopback ports are already allowed by the desktop extension.
@@ -34,7 +34,6 @@ internal static partial class BaccaratTool {
     static readonly SemaphoreSlim Slots = new SemaphoreSlim(32);
     static TcpListener listener;
     static volatile bool closing;
-    static BaccaratLicense license;
 
     [DllImport("kernel32.dll", SetLastError=true)]
     static extern bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
@@ -64,7 +63,7 @@ internal static partial class BaccaratTool {
                     if (path == "/tool.html" || path == "/index.html" || path == "/mobile/index.html" ||
                         path == "/desktop/wifi-view.html" || path == "/desktop/wifi-mobile.html") {
                         string html = Encoding.UTF8.GetString(data);
-                        data = Encoding.UTF8.GetBytes(html.Replace("</head>","<script defer src=\"license-status.js\"></script></head>"));
+                        data = Encoding.UTF8.GetBytes(html.Replace("</head>","<script defer src=\"session-status.js\"></script></head>"));
                     }
                     Files.Add(path, data);
                 }
@@ -89,7 +88,7 @@ internal static partial class BaccaratTool {
                     }
                 }
                 if (end < 0) return;
-                if (!license.Valid || closing) {
+                if (closing) {
                     Respond(stream,"403 Forbidden","text/plain",null);
                     return;
                 }
@@ -130,7 +129,7 @@ internal static partial class BaccaratTool {
                         }
                         if (path == "/") path = "/tool.html";
                         if (path == "/mobile/") path = "/mobile/index.html";
-                        if (path == "/mobile/license-status.js") path = "/license-status.js";
+                        if (path == "/mobile/session-status.js") path = "/session-status.js";
                     }
                     if (request[0] != "GET" && request[0] != "HEAD") status = "405 Method Not Allowed";
                     else if (!Files.TryGetValue(path,out body)) status = "404 Not Found";
@@ -185,7 +184,7 @@ internal static partial class BaccaratTool {
     }
 
     static void Launch(string browser) {
-        if (closing || !license.Valid) return;
+        if (closing) return;
         if (browser == null) {
             string id = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice","ProgId","") as string;
             browser = (id ?? "").StartsWith("MSEdge",StringComparison.OrdinalIgnoreCase) ? "edge" : "chrome";
@@ -207,13 +206,6 @@ internal static partial class BaccaratTool {
         string browser = Array.IndexOf(args,"--edge") >= 0 ? "edge" : Array.IndexOf(args,"--chrome") >= 0 ? "chrome" : null;
         try {
             Application.EnableVisualStyles();
-            license = new BaccaratLicense();
-            if (!license.Verify()) {
-                if (!openWindow) return 2;
-                using (var activation = new ActivationForm(license)) {
-                    if (activation.ShowDialog() != DialogResult.OK || !license.Valid) return 2;
-                }
-            }
             using (var instance = new Mutex(false,@"Local\BaccaratTool.Port" + Port))
             using (var alternate = new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\BaccaratTool.Alternate" + Port)) {
                 bool owned;
@@ -233,19 +225,15 @@ internal static partial class BaccaratTool {
                     Port = 8177;
                     alternate.Set();
                 }
-                using (var refresh = new System.Threading.Timer(license.Refresh,null,300000,300000))
                 try {
+                    if (serverOnly) {
+                        Accept();
+                        return 0;
+                    }
                     var thread = new Thread(() => Accept()) {IsBackground=true};
                     thread.Start();
-                    if (serverOnly) {
-                        while (license.Valid && thread.IsAlive) Thread.Sleep(250);
-                        return 2;
-                    }
-                    using (var expiry = new System.Windows.Forms.Timer { Interval=500 })
                     using (var menu = new ContextMenuStrip())
                     using (var tray = new NotifyIcon()) {
-                        expiry.Tick += delegate { if (!license.Valid) Application.ExitThread(); };
-                        expiry.Start();
                         menu.Items.Add("Mở trong Chrome",null,delegate { Launch("chrome"); });
                         menu.Items.Add("Mở trong Edge",null,delegate { Launch("edge"); });
                         menu.Items.Add("Thoát công cụ",null,delegate { Application.ExitThread(); });
@@ -258,10 +246,6 @@ internal static partial class BaccaratTool {
                         Application.Run();
                     }
                 } finally { closing = true; StopWifi(); listener.Stop(); }
-                if (!license.Valid) {
-                    if (openWindow) MessageBox.Show(license.Reason,Title,MessageBoxButtons.OK,MessageBoxIcon.Information);
-                    return 2;
-                }
             }
             return 0;
         } catch (Exception error) {

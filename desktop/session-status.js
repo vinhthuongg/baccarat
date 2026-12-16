@@ -1,4 +1,4 @@
-// Only embedded pages load this script. A stopped host must also end already open pages.
+// Check the current desktop or QR session over the same origin as the page.
 (() => {
   const endpoint = document.currentScript.src
   let failures = 0, running = false

@@ -226,7 +226,7 @@ internal static partial class BaccaratTool {
             if (name == "") return "/desktop/wifi-view.html";
             if (name == "mobile") return "/desktop/wifi-mobile.html";
             if (name == "wifi-view.js") return "/desktop/wifi-view.js";
-            if (name == "license-status.js") return "/license-status.js";
+            if (name == "session-status.js") return "/session-status.js";
             if (name == "wifi-account.js") return "/desktop/wifi-account.js";
             if (name == "wagers.js" || name == "settlement.js") return "/web/shared/" + name;
             if (name.StartsWith("styles/",StringComparison.Ordinal) ||
@@ -265,7 +265,7 @@ internal static partial class BaccaratTool {
                 byte[] headers = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n");
                 stream.Write(headers,0,headers.Length);
                 long seen = 0;
-                while (Running && license.Valid) {
+                while (Running) {
                     byte[] data;
                     lock (gate) {
                         if (Running && seen == version) Monitor.Wait(gate,1000);

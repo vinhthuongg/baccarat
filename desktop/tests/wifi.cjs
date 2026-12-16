@@ -69,6 +69,10 @@ async function main() {
     }
     const homeURL=await openPage('home')
     assert.ok(homeURL.endsWith('/mobile#hot'))
+    const monitor=await fetch(new URL('session-status.js',homeURL),{method:'HEAD'})
+    assert.equal(monitor.status,200)
+    assert.match(monitor.headers.get('content-type'),/^text\/javascript/)
+    assert.equal((await fetch(new URL('/session-status.js',homeURL))).status,404)
     await tool.locator('#wifi-qr').screenshot({path:shot('wifi-home-qr.png')})
     const walletURL=homeURL.replace('#hot','#withdraw')
     const lobbyURL=await openPage('sexy')

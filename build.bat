@@ -25,7 +25,7 @@ if errorlevel 1 (
 )
 
 echo [2/2] Đang tạo Baccarat.exe...
-"%ps%" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File ".\desktop\build.ps1" -LicenseServer "https://27.102.128.151:9443"
+"%ps%" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File ".\desktop\build.ps1"
 if errorlevel 1 (
     echo Đã build V79-Mobile nhưng không tạo được Baccarat.exe. Xem lỗi phía trên.
     goto :done

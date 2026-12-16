@@ -78,7 +78,7 @@ function New-SitePackage($Root, $SiteZip, $ExtensionZip) {
         foreach ($name in $entries) { Add-PackageFile $zip $name (Join-Path $Root $name) }
         Add-PackageDirectory $zip (Join-Path $Root 'web') 'web/' @('.js','.css')
         Add-PackageDirectory $zip (Join-Path $Root 'assets') 'assets/' $media
-        Add-PackageFile $zip 'license-status.js' (Join-Path $Root 'desktop/license-status.js')
+        Add-PackageFile $zip 'session-status.js' (Join-Path $Root 'desktop/session-status.js')
         Add-PackageFile $zip 'DOM-Bridge.zip' $ExtensionZip
         Add-PackageDirectory $zip (Join-Path $mobile 'styles') 'mobile/styles/' @('.css')
         Add-PackageDirectory $zip (Join-Path $mobile 'media') 'mobile/media/' $media

@@ -1,12 +1,6 @@
 # Xem bàn Baccarat qua Wi-Fi
 
-## Kích hoạt trên máy phát
-
-Từ bản 1.1.30, hãy mở `mo-quan-ly-key.bat` trên máy tính chạy Baccarat. Trong **Quản lý key**, chọn **Cấp key**, nhập tên khách hàng, chọn thời hạn và sao chép key vừa tạo. Nếu chưa có mật khẩu tổng, xem [hướng dẫn quản trị](../key-server/README.md).
-
-Mở `dist\Baccarat.exe`, dán key và chọn **Kích hoạt**. Lần sau dùng cùng tài khoản Windows, ứng dụng tự kiểm tra key đã lưu. Các điện thoại quét QR dùng phiên trên máy phát. Nếu chuyển sang máy hoặc tài khoản Windows khác, gỡ liên kết máy cũ trong trang quản trị trước rồi nhập lại key.
-
-Ứng dụng kiểm tra khi mở và mỗi 5 phút trong phiên. Nếu máy chủ không khả dụng, giấy phép đã ký chỉ có hiệu lực đến mốc sớm hơn giữa ngày hết hạn và 24 giờ kể từ lần xác minh gần nhất. Khi bị từ chối, ứng dụng dừng cả phiên chia sẻ Wi-Fi. Bản HTML độc lập và các phiên bản EXE cũ không có kiểm tra này.
+Từ bản 1.1.31, máy phát mở trực tiếp bảng điều khiển. Không cần nhập key. Điện thoại vẫn cần liên kết QR của phiên Wi-Fi đang mở.
 
 ## Bắt đầu phát
 
@@ -34,6 +28,6 @@ Khi chưa lưu thiết lập, độ trễ bắt đầu ở 0 giây. Kéo thanh r
 
 ## Kiểm thử khi phát triển
 
-Từ thư mục gốc, chạy `powershell.exe -NoProfile -File .\scripts\check.ps1 -Ui` theo [hướng dẫn dự án](../README.md). Bản kiểm thử dùng key riêng và dữ liệu tạm. Trong lúc thử, chương trình mở một phiên Wi-Fi với video tạo từ canvas và đóng lại sau khi xong. Bộ kiểm tra gồm đồng bộ ví, hai điện thoại, đổi QR, phát trễ, bố cục và xử lý mất mạng.
+Từ thư mục gốc, chạy `powershell.exe -NoProfile -File .\scripts\check.ps1 -Ui` theo [hướng dẫn dự án](../README.md). Bản kiểm thử dùng dữ liệu tạm. Trong lúc thử, chương trình mở một phiên Wi-Fi với video tạo từ canvas và đóng lại sau khi xong. Bộ kiểm tra gồm đồng bộ ví, hai điện thoại, đổi QR, phát trễ, bố cục và xử lý mất mạng.
 
-Khi chạy thủ công, dùng `Baccarat.exe --serve --test-port` với key hợp lệ trên cổng 18176. Mở thêm hai máy chủ kiểm thử bằng `node desktop/tests/serve.mjs --test-port` và `node v79-mobile/tests/serve-checks.mjs`. Sau đó chạy `node desktop/tests/check.cjs Idle Delay` để thử riêng thanh độ trễ.
+Khi chạy thủ công, dùng `Baccarat.exe --serve --test-port` trên cổng 18176. Mở thêm hai máy chủ kiểm thử bằng `node desktop/tests/serve.mjs --test-port` và `node v79-mobile/tests/serve-checks.mjs`. Sau đó chạy `node desktop/tests/check.cjs Idle Delay` để thử riêng thanh độ trễ.
