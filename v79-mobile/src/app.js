@@ -22,9 +22,9 @@ let stopBanner
 let stopPromo
 let stopScreen
 let withdrawalForm
-const guest = document.body.hasAttribute('data-wifi')
+const wifi = typeof WifiAccount === 'undefined' ? null : WifiAccount
 const params = new URLSearchParams(location.search)
-if ((guest || params.get('profile') === '1' || params.get('tool') === '1') && !getDemo().active) setDemo(true)
+if ((wifi || params.get('profile') === '1' || params.get('tool') === '1') && !getDemo().active) setDemo(true)
 const homeName = () => practiceWallet.homeName || demoProfile.name
 
 function refreshProfile() {
@@ -78,15 +78,11 @@ function route() {
     if (withdrawalForm) {
       page.replaceChildren(withdrawalForm.root)
       withdrawalForm.refreshBalance()
-    } else withdrawalForm = mountWithdrawal(page, openPanel, actions.withdrawReport, guest)
+    } else withdrawalForm = mountWithdrawal(page, openPanel, actions.withdrawReport)
     window.scrollTo(0, history.state?.returnOffset ?? 0)
     return
   }
   if (table) {
-    if (guest) {
-      location.replace('./')
-      return
-    }
     document.title = table.name + ' · V79 Mobile'
     stopScreen = mountTable(page, table, openPanel)
     window.scrollTo(0, 0)
@@ -142,7 +138,18 @@ function showNews() {
 
 async function copyDemoName() {
   try {
-    await navigator.clipboard.writeText(homeName())
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(homeName())
+    else {
+      // Plain HTTP on the LAN can lack the async clipboard API.
+      const selection = getSelection()
+      const range = document.createRange()
+      range.selectNodeContents(page.querySelector('.member-name [data-home-name]'))
+      selection.removeAllRanges()
+      selection.addRange(range)
+      try {
+        if (!document.execCommand('copy')) throw Error()
+      } finally { selection.removeAllRanges() }
+    }
     openPanel('Đã sao chép tên tài khoản', '<p data-home-name></p>')
   } catch {
     openPanel('Sao chép tên tài khoản', '<p>Chọn tên bên dưới để sao chép.</p><strong data-home-name></strong>')
@@ -150,6 +157,7 @@ async function copyDemoName() {
 }
 
 function refreshDemo() {
+  wifi?.refresh()
   refreshProfile()
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     page.querySelector('.member-balance img').animate(
@@ -191,7 +199,7 @@ function preview(button) {
   const image = button.querySelector('img')
   const label = image.alt || button.textContent.trim()
   openPanel(label, '', 'preview')
-  content.append(image.cloneNode())
+  content.append((image.closest('picture') || image).cloneNode(true))
 }
 
 function showGuide() {
@@ -263,9 +271,22 @@ details.addEventListener('close', () => {
   stopPromo?.()
   stopPromo = undefined
 })
-page.addEventListener('banneropen', showPromotions)
-window.addEventListener('hashchange', route)
-window.addEventListener('baccarat-wallet-change', refreshProfile)
-window.addEventListener('pageshow', refreshProfile)
-history.scrollRestoration = 'manual'
-route()
+async function start() {
+  history.scrollRestoration = 'manual'
+  if (document.querySelector('script[src="wifi-account.js"]')) {
+    dock.hidden = true
+    if (!wifi || typeof BaccaratWallet === 'undefined' || typeof BaccaratWagers === 'undefined') {
+      page.textContent = 'Chưa tải được trang chủ. Hãy kiểm tra Wi-Fi và tải lại trang.'
+      return
+    }
+    // Show the publisher's profile on the first render, including direct links.
+    if (!wifi.connected) page.textContent = 'Đang kết nối với máy phát…'
+    await wifi.ready
+  }
+  page.addEventListener('banneropen', showPromotions)
+  window.addEventListener('hashchange', route)
+  window.addEventListener('baccarat-wallet-change', refreshProfile)
+  window.addEventListener('pageshow', refreshProfile)
+  route()
+}
+start()

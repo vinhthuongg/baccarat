@@ -17,9 +17,13 @@ function saveList(key, items) {
 }
 
 function gameCard({ file, name, id }, favorite) {
+  const src = 'media/catalog/' + file
+  const art = src.endsWith('.avif')
+    ? `<picture><source type="image/avif" srcset="${src}"><img src="${src.replace(/\.avif$/, '.webp')}" alt=""></picture>`
+    : `<img src="${src}" alt="">`
   return `<article>
     <button data-preview="${id}">
-      <img src="media/catalog/${file}" alt="">
+      ${art}
       <span>${name}</span>
     </button>
     <button class="heart" aria-label="Yêu thích ${name}" aria-pressed="${favorite}" data-heart="${id}">

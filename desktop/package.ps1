@@ -23,8 +23,11 @@ function Add-MobilePages($Zip, $Mobile) {
     $entry = '<script type="module"'
     if (!$html.Contains($entry) -or !$html.Contains('<body>')) { throw 'Missing mobile entry point' }
 
-    $guest = $html.Replace('<body>', '<body data-wifi>').Replace($entry,
-        '<script src="wifi-account.js"></script><script src="settlement.js"></script>' + [char]10 + '  ' + $entry)
+    # Same document, routes and entry point. Only the transport differs.
+    $wifi = @('wifi-account.js', 'settlement.js', 'src/table/wire/result-wire.js', 'wagers.js') |
+        ForEach-Object { '<script defer src="' + $_ + '"></script>' }
+    $guest = $html.Replace("default-src 'self';", "default-src 'self'; img-src 'self' blob:;")
+    $guest = $guest.Replace($entry, ($wifi -join ([char]10 + '  ')) + [char]10 + '  ' + $entry)
     Add-PackageText $Zip 'desktop/wifi-mobile.html' $guest
 
     $scripts = @(

@@ -130,15 +130,14 @@ async function touch(page) {
   await page.getByText('Xem bàn đang phát',{exact:true}).waitFor({state:'attached',timeout:12000})
   await tap('[data-chip="5000"]')
   await tap('[data-zone="0"]')
-  assert.equal(await read('.mt-wallet span'),'32,750.00')
-  assert.equal(await read('[data-zone="0"] .mt-added'),'5,000')
-  await tap('[data-cmd="confirm"]')
   await table.locator('[data-zone="0"] .mt-stake').filter({hasText:'7,000'}).waitFor({timeout:2500})
-  await tap('[data-cmd="repeat"]')
-  assert.equal(await read('.mt-wallet span'),'25,750.00')
-  await tap('[data-cmd="cancel"]')
   assert.equal(await read('.mt-wallet span'),'32,750.00')
-  assert.equal(await read('[data-zone="0"] .mt-stake'),'7,000')
+  assert.equal(await read('[data-zone="0"] .mt-added'),'')
+  assert.ok(await table.locator('[data-cmd="confirm"]').isDisabled())
+  await tap('[data-cmd="repeat"]')
+  await table.locator('[data-zone="0"] .mt-stake').filter({hasText:'14,000'}).waitFor({timeout:2500})
+  assert.equal(await read('.mt-wallet span'),'25,750.00')
+  assert.ok(await table.locator('[data-cmd="cancel"]').isDisabled())
 }
 
 async function check(browser, [label,path,width,reducedMotion]) {
@@ -149,6 +148,25 @@ async function check(browser, [label,path,width,reducedMotion]) {
   page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
   const status = path.startsWith('8183') ? 'body > output:first-child' : 'output'
   try {
+    if (label === 'Tool' && process.env.UI_SHOTS) {
+      await page.exposeFunction('capturePayout', async kind => {
+        assert.ok(['tie','win'].includes(kind))
+        for (const [view,selector] of [['pc','#gameMessage'],['mobile','.mt-notice']]) {
+          const frame = page.locator('iframe[title="'+view+'"]')
+          // The controller clips the test frames below its controls.
+          const old = await frame.evaluate(el=>{
+            const style = el.style.cssText
+            el.style.cssText = 'position:fixed;inset:0;border:0;z-index:9999'
+            return style
+          })
+          try {
+            await frame.contentFrame().locator(selector).screenshot({
+              path:require('node:path').join(process.env.UI_SHOTS,view+'-'+kind+'.png'),
+              animations:'disabled',timeout:2000})
+          } finally { await frame.evaluate((el,style)=>{el.style.cssText=style},old) }
+        }
+      })
+    }
     await page.goto('http://127.0.0.1:' + path)
     if (label === 'Source') {
       await page.locator('#page .mt-board').waitFor({timeout:5000})

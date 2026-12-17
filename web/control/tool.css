@@ -20,6 +20,59 @@ button:disabled { color:#707073; background:#f6f6f6; cursor:default; }
 #delay { width:100%; margin:5px 0 11px; accent-color:#292b30; }
 .buttons { display:grid; grid-template-columns:1.1fr 1fr; gap:12px; }
 button.primary { border:1.5px solid #191919; font-weight:650; background:white; }
+#tab-picker { grid-column:1 / -1; }
+#tab-picker header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 19px; border-bottom:1px solid #d7d7d9; }
+#tab-picker h2 { padding:0; border:none; }
+#tab-count, #tab-empty, #tab-setup, .tab-position, #tab-host { font-size:.88rem; color:#54575d; }
+#tab-refresh { margin-left:auto; }
+#tab-picker button { font-size:.9rem; min-height:36px; padding:5px 12px; }
+#tab-tools { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,32%); gap:10px; }
+#tab-tools > * { min-width:0; }
+#tab-picker p, #tab-stage p { margin:0; overflow-wrap:anywhere; }
+#tab-picker .body, #tab-stage .body { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); }
+#tab-error { color:#9f2d1e; }
+#tab-playing { font-weight:600; font-size:.92rem; color:#186246; }
+#tab-setup summary { color:#145897; font-weight:600; cursor:pointer; width:fit-content; }
+#tab-picker #tab-setup p { margin-top:7px; }
+#tab-results { overflow:auto; max-height:clamp(240px,38vh,440px); border:1px solid #d6e2ed; border-radius:8px; overscroll-behavior:contain; }
+#tab-results h3 { position:sticky; top:0; display:flex; align-items:center; gap:9px; padding:7px 12px; margin:0;
+  font-size:.93rem; font-weight:600; color:#213c59; background:#eef5fc; overflow-wrap:anywhere; }
+.tab-browser, .tab-table { color:#155c9d; background:#fff; border:1px solid #d6e2ed;
+  font-size:.82rem; font-weight:650; border-radius:5px; padding:2px 7px; }
+.tab-browser.edge { color:#186246; }
+#tab-results ul { margin:0; padding:0; list-style:none; }
+#tab-results li { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center;
+  gap:5px 16px; padding:9px 12px; scroll-margin-top:50px; }
+#tab-results li + li { border-top:1px solid #eceef2; }
+#tab-results li[aria-current] { background:#f0faf6; }
+.tab-identity { min-width:0; }
+.tab-identity b, .tab-position { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tab-identity b { font-weight:600; }
+.tab-table { max-width:11rem; color:#186246; background:#e5f7ef; border-color:transparent; overflow-wrap:anywhere; }
+.tab-share { grid-column:3; color:#145897; border-color:#8bb0cf; background:white; white-space:nowrap; }
+.tab-share:hover:enabled { background:#eef5fc; }
+#tab-stage { color:inherit; width:min(540px,94vw); max-height:94dvh; padding:0; border:1px solid #c7c7ca; border-radius:12px; }
+#tab-stage::backdrop { background:#101d2f77; }
+#tab-stage #tab-title { overflow-wrap:anywhere; font-size:1.1rem; }
+#tab-origin, #tab-table { color:#145897; font-weight:600; font-size:.92rem; }
+#tab-stage #tab-host { margin-top:-10px; }
+#tab-video { width:100%; max-height:40vh; aspect-ratio:16 / 9; object-fit:contain; background:#151a20; border-radius:8px; }
+#tab-prompt { font-size:.94rem; }
+.tab-actions { display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
+#tab-accept:enabled { background:#155c9d; border-color:#155c9d; color:white; }
+#tab-accept:hover:enabled { background:#10497e; }
+@media (max-width:620px) {
+  #tab-picker header { gap:6px; padding:10px 14px; }
+  #tab-picker .body, #tab-stage .body { padding:14px; }
+  #tab-heading { gap:6px; font-size:1.08rem; }
+  #tab-count { order:1; width:100%; }
+  #tab-count:empty { display:none; }
+  #tab-tools { grid-template-columns:minmax(0,1fr); }
+  #tab-results li { grid-template-columns:minmax(0,1fr) auto; gap:4px 8px; padding:9px; }
+  .tab-share { grid-column:2; grid-row:1 / span 2; }
+  .tab-table { grid-column:1; width:fit-content; max-width:100%; }
+  #tab-refresh i { display:none; }
+}
 .table-link { grid-column:1 / -1; }
 #wifi-panel { grid-column:1 / -1; }
 .wifi-code { display:grid; grid-template-columns:minmax(180px,230px) minmax(0,1fr); align-items:center; gap:20px; margin-top:14px; background:#f7fafd; border-color:#d6e2ed; padding:14px; }

@@ -57,7 +57,7 @@ test('Login preview uses local art and cannot accept credentials', () => {
   for (const [, path] of images) checkMedia(path)
 })
 
-test('Withdrawal preview accepts an amount and an unnamed practice field', () => {
+test('The only editable withdrawal field is the amount, with a toggle for the simulated password', () => {
   const view = withdrawalPreview()
   assert.match(view, /data-action="leaveWithdraw"/)
   assert.match(view, /<h1 [^>]*>Rút tiền<\/h1>/)
@@ -65,15 +65,16 @@ test('Withdrawal preview accepts an amount and an unnamed practice field', () =>
   assert.doesNotMatch(view, /wd-scope|Thông tin tham khảo\. Không chuyển tiền thật\./)
   assert.match(view, /aria-describedby="wd-error"/)
   assert.doesNotMatch(view, /Giao dịch chỉ trừ điểm trong ví|wd-notice/)
-  assert.doesNotMatch(view, /mô phỏng/i)
+  assert.match(view, /<p id="wd-wallet-info">Chỉ trừ điểm trong ví mô phỏng\. Không chuyển tiền thật\.<\/p>/)
   assert.doesNotMatch(view, />[^<]*demo/i)
   for (const name of ['Thẻ ngân hàng', 'Ví ảo', 'Ví điện tử']) assert.ok(view.includes(name))
-  assert.equal(view.match(/<input\b/g).length, 2)
+  assert.equal(view.match(/<input\b/g).length, 1)
   assert.match(view, /<span>Số tiền<\/span>\s*<input [^>]*inputmode="numeric"/)
-  assert.match(view, /<span>Mật khẩu rút tiền<\/span>\s*<input type="text" placeholder="Mật khẩu rút tiền" autocomplete="off"/)
+  assert.match(view, /<button type="button" class="wd-field wd-code" aria-pressed="false" aria-describedby="wd-wallet-info">\s*<span>Mật khẩu rút tiền<\/span>/)
+  assert.match(view, /Chạm để mô phỏng/)
   assert.doesNotMatch(view, /<input[^>]*\bname=|wd-code-tip|Dùng mẫu/)
   assert.doesNotMatch(view, /<(?:textarea|form|iframe)\b|contenteditable|type="password"|\bhref=/i)
-  assert.match(view, /<button class="wd-submit" disabled>Xác nhận<\/button>/)
+  assert.match(view, /<button class="wd-submit" aria-describedby="wd-wallet-info" disabled>Xác nhận<\/button>/)
   checkMedia('ui/withdraw-empty.svg')
 })
 
@@ -199,9 +200,8 @@ test('Each simulated withdrawal changes independently at 60 and 90 seconds witho
   checkReportTotal(view(59999, 1), '2,500.00')
   assert.match(view(59999, 2), /Không có giao dịch phù hợp/)
   checkReportTotal(view(60000, 1), '1,500.00')
-  assert.match(view(60000, 2), /wr-pending">Đã ghi nhận trên máy/)
   assert.match(view(89999, 4), /Không có giao dịch phù hợp/)
-  assert.match(view(90000, 4), /wr-completed">Rút tiền thành công \(mô phỏng\)<\/span>/)
+  assert.match(view(90000, 4), /wr-completed">Rút tiền thành công<\/span>/)
   checkReportTotal(view(90000, 4), '1,000.00')
   checkReportTotal(view(110000, 4), '2,500.00')
   for (const elapsed of [20000, 60000, 90000, 110000]) {
@@ -238,19 +238,13 @@ test('History matches local dates including midnight and only completed simulate
   assert.match(reportRows(records, reportRange(2, now), 1, now.getTime()), /Không có giao dịch phù hợp/)
 })
 
-test('QR and local withdrawals share the bank instructions and controls, with no credential field on Wi-Fi', () => {
-  const html = withdrawalPreview(true)
-  const local = withdrawalPreview()
-  assert.match(html, /Ví mô phỏng/)
-  assert.match(html, /Trừ điểm trong ví chung/)
+test('The shared withdrawal form identifies the practice wallet and has no credential field', () => {
+  const html = withdrawalPreview()
+  assert.match(html, /aria-describedby="wd-wallet-info"/)
   assert.match(html, /Không chuyển tiền thật/)
-  assert.doesNotMatch(html, /wd-code|mật khẩu|contenteditable|<textarea/i)
-  assert.equal(html.match(/<input /g).length, 1)
   assert.match(html, /class="wd-bank-terms"/)
   assert.match(html, /chuyển hết về tài khoản chính/)
-  assert.match(html, /class="wd-submit" disabled>Xác nhận</)
-  assert.equal(html.slice(0, html.indexOf('<p class="wd-field wd-guest"')),
-    local.slice(0, local.indexOf('<label class="wd-field wd-code"')))
+  assert.doesNotMatch(html, /wd-guest|contenteditable|<textarea|type="password"/i)
 })
 
 test('Withdrawal history opens from the form and provides local status and calendar controls', () => {
@@ -322,7 +316,7 @@ test('Home media and category references', () => {
   popular.forEach(id => checkMedia('popular/' + id + '.png'))
   shortcuts.forEach(([id]) => checkMedia('ui/' + id + '.png'))
   promotions.forEach(file => checkMedia('promos/' + file))
-  banners.forEach((_, i) => checkMedia('banners/' + (i + 1) + '.avif'))
+  for (const ext of ['.avif','.webp']) banners.forEach((_, i) => checkMedia('banners/' + (i + 1) + ext))
   for (const group of categories) {
     checkMedia('ui/nav-' + group.id + '.png')
     if (group.id === 'hot') continue
@@ -337,6 +331,7 @@ test('Catalog images, labels and favorite IDs', () => {
     providers[key].forEach(id => checkMedia('providers/' + id + '.png'))
     for (const [file, title, provider] of entries) {
       checkMedia('catalog/' + file)
+      if (file.endsWith('.avif')) checkMedia('catalog/' + file.replace(/\.avif$/, '.webp'))
       const id = file.split('.')[0]
       assert.ok(!ids.has(id), 'Duplicate ID ' + id)
       ids.add(id)

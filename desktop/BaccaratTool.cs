@@ -16,7 +16,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Baccarat")]
 [assembly: AssemblyDescription("Bảng điều khiển Baccarat")]
-[assembly: AssemblyVersion("1.1.31.0")]
+[assembly: AssemblyVersion("1.1.36.0")]
 
 internal static partial class BaccaratTool {
     // Both loopback ports are already allowed by the desktop extension.
@@ -118,11 +118,17 @@ internal static partial class BaccaratTool {
                             return;
                         }
                         if (path == wifi.Prefix + "watch" && request[0] == "GET") {
+                            client.NoDelay = true;
+                            client.SendTimeout = 10000;
                             wifi.Watch(stream);
                             return;
                         }
                         path = wifi.GuestFile(path);
                     } else {
+                        if (path.StartsWith("/tabs/",StringComparison.Ordinal) && request[0] == "POST") {
+                            TabBroker.Handle(path.Substring("/tabs/".Length),fields,stream,header,end,size);
+                            return;
+                        }
                         if (path.StartsWith("/wifi/",StringComparison.Ordinal) && request[0] == "POST") {
                             WifiControl(path,fields,stream,header,end,size);
                             return;
@@ -158,7 +164,13 @@ internal static partial class BaccaratTool {
         while (!closing && (wifi == null || wifi.Running)) {
             TcpClient client;
             try { client = socket.AcceptTcpClient(); }
-            catch (SocketException) { if (wifi != null || closing) break; throw; }
+            catch (SocketException) {
+                if (closing || (wifi != null && !wifi.Running)) break;
+                if (wifi == null) throw;
+                // A peer can abandon an incoming connection before Accept completes.
+                Thread.Sleep(100);
+                continue;
+            }
             catch (ObjectDisposedException) { if (wifi != null || closing) break; throw; }
             catch (InvalidOperationException) { if (wifi != null) break; throw; }
             if ((wifi != null && !wifi.Allows(client)) || !slots.Wait(0)) { client.Close(); continue; }

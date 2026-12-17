@@ -54,11 +54,12 @@
   let raw, source
   const id = 'a'.repeat(32)+'.'+crypto.randomUUID()
   const pools = '10-1M|2.2M;2149;82%|498.3K;754;18%|61.7K;274;'
-  function snapshot(table, seconds, round = 41, stats = pools, covered = false, mask = 255) {
+  function snapshot(table, seconds, round = 41, stats = pools, covered = false, mask = 255, tie = false) {
     const result = seconds ? null : covered ? [null,[0,'?','?',null],[0,'?','?',null]] :
+      tie ? ['T',[9,'h09','c10',null],[9,'s09','d10',null]] :
       ['P',[9,'h09','c10',null],[5,'s07','d08',null]]
     raw = JSON.stringify(['baccarat-dom/8',id,Date.now(),true,seconds,seconds===1 ? Date.now() : null,
-      '90','i0','90','BB..........','B0' + '.'.repeat(28),result,'a23.b17.c1.d41',seconds || covered ? 0 : 1,
+      '90','i0','90','BB..........','B0' + '.'.repeat(28),result,'a23.b17.c1.d41',seconds || covered ? 0 : tie ? 4 : 1,
       255,seconds ? mask : 0,false,'Baccarat '+table,'Trò chơi 26322 / '+round,[1,'message_lose','LOSE -500'],stats])
     source?.dispatchEvent(new Event('capturehandlechange'))
   }
@@ -97,6 +98,9 @@
     openViewer('pc')
     await until(()=>['pc','mobile'].every(k=>child(k).baccaratPlayback?.domConnected),'Cả hai bản nối cùng nguồn')
     check(picks===1 && reads===1,'Một lần chọn và đọc DOM')
+    const rack = [...pc('#chip-rack').querySelectorAll('.desk-chip')]
+    check(rack.map(button=>button.textContent).join(',')==='1K,2K,5K,10K,50K' &&
+      pc('#chip-rack [aria-pressed=true]')===rack[1],'PC có năm mệnh giá và chọn sẵn 2K')
     check(mobile('.mt-info b').textContent.includes('C08') && pc('#desk-name').textContent.includes('C08'),'Đúng mã bàn C08')
     check(mobile('.mt-clock strong').textContent==='12' && pc('#desk-clock').textContent==='12','Đồng hồ trùng nhau')
     check(!mobile('.mt-zone').disabled && mobile('.mt-mode').hidden && !mobile('.mt-rack').inert,'Mở chip theo DOM')
@@ -158,30 +162,22 @@
         'Hai bàn mở lại theo hình trễ')
       chip(5000).click()
       zone.click()
-      cmd('confirm')
-      await until(()=>get('amount').value==='34,750.00' && cash()==='34,750.00','Xác nhận ở hình trễ')
+      await until(()=>get('amount').value==='34,750.00' && cash()==='34,750.00','Tự xác nhận ở hình trễ')
       get('stop').click()
       await until(()=>get('amount').value==='39,750.00','Hoàn chip khi dừng phát')
       report.textContent='PASS · 30s · '+checks+' checks'
       return
     }
     chip(5000).click()
-    zone.click()
-    check(chip(5000).getAttribute('aria-pressed')==='true' && cash()==='34,750.00' &&
-      zone.querySelector('use').getAttribute('href')==='#mt-disc-5000','Chọn 5K và đặt đúng mặt chip')
-    mobile('[data-zone="1"]').click()
-    check(mobile('.mt-notice.opposite') && cash()==='34,750.00','Chặn cược đối nghịch')
-    cmd('cancel')
+    check(chip(5000).getAttribute('aria-pressed')==='true' && cash()==='39,750.00','Chọn mệnh giá chưa trừ chip')
     chip(2000).click()
     zone.click()
-    check(cash()==='37,750.00' && zone.querySelector('.mt-added').textContent==='2,000','Tạm trừ chip')
-    cmd('repeat')
-    check(cash()==='35,750.00','X2')
-    cmd('cancel')
-    check(cash()==='39,750.00','Hủy')
-    zone.click()
-    cmd('confirm')
-    await until(()=>zone.querySelector('.mt-stake').textContent==='2,000' && get('amount').value==='37,750.00','Xác nhận trừ một lần trong ví Tool')
+    await until(()=>zone.querySelector('.mt-stake').textContent==='2,000' && get('amount').value==='37,750.00',
+      'Chạm ô một lần tự xác nhận và trừ một lần trong ví chung')
+    check(!zone.querySelector('.mt-added').textContent && mobile('[data-cmd="confirm"]').disabled &&
+      mobile('[data-cmd="cancel"]').disabled,'Giữ nút cũ và không còn chip chờ')
+    mobile('[data-zone="1"]').click()
+    check(mobile('.mt-notice.opposite') && cash()==='37,750.00','Chặn cược đối nghịch')
     snapshot('C08',11,41,pools.replace('2149','2150'))
     check(zone.querySelector('.mt-totals i+i').textContent==='2150' && cash()==='37,750.00','Thay số người giữ nguyên chip')
     check(pc('.player .zone-meta span+span').textContent==='2150' && pc('.banker .zone-share small').textContent==='18%','PC và mobile có cùng số liệu')
@@ -207,8 +203,8 @@
       'Lật hai mặt khi nhận thẳng lá đã mở')
     snapshot('C08',10,42)
     cmd('repeat')
-    check(cash()==='39,750.00','Lặp lại ở ván mới')
-    cmd('cancel')
+    await until(()=>get('amount').value==='39,750.00' && zone.querySelector('.mt-stake').textContent==='2,000',
+      'Lặp lại tự xác nhận ở ván mới')
     const first = frames.mobile
     openViewer('mobile')
     check(frames.mobile === first && picks===1,'Dùng lại cửa sổ đã mở')
@@ -217,6 +213,7 @@
     snapshot('C05',0)
     check(!mobile('.mt-info b').textContent.includes('C05'),'Không hiện sớm khi có trễ')
     await until(()=>mobile('.mt-info b').textContent.includes('C05') && pc('#desk-name').textContent.includes('C05'),'Cùng đổi bàn theo hình trễ')
+    await until(()=>get('amount').value==='41,750.00','Đổi bàn hoàn chip đã tự xác nhận khi chưa có kết quả')
     check(!mobile('.mt-studio canvas').hidden && mobile('.mt-studio canvas').style.left===manual.left &&
       mobileWidth()===manual.width && mobileTop()===manual.top,'Canvas trễ giữ đúng vị trí đã căn')
     check(reads===6 && mobile('.mt-card') && !mobile('.mt-result').hidden,'Đọc mỗi bản tin đúng một lần và mở bài')
@@ -238,16 +235,13 @@
     await until(()=>mobile('.mt-zone').disabled && pc('#desk-clock').textContent.includes('Mở'),'Khóa sau giây cuối kể cả khi thiếu gói kế tiếp')
     check(mobileWidth()===manual.width && mobileTop()===manual.top && pcFrame()===original.pc,'Lấy mẫu tự động không ghi đè căn tay')
     snapshot('C07',2,42)
-    mobile('[data-zone="0"]').click()
-    check(cash()==='39,750.00' && !pcZone('player').disabled,'Ghi nhận chip chờ khi còn hai giây')
-    await until(()=>mobile('.mt-zone').disabled && pcZone('player').disabled && cash()==='41,750.00',
-      'Mất nhịp đếm cuối thì cả hai bàn khóa và Mobile hoàn chip chờ',4500)
-    check(mobile('.mt-result').hidden && get('amount').value==='41,750.00',
-      'Hết giờ không tự tạo kết quả hoặc trừ ví')
-    snapshot('C07',14,42)
     mobile('[data-zone="1"]').click()
-    cmd('confirm')
-    await until(()=>get('amount').value==='39,750.00','Xác nhận cược mới')
+    await until(()=>get('amount').value==='39,750.00' && !pcZone('player').disabled,'Tự xác nhận khi còn hai giây')
+    await until(()=>mobile('.mt-zone').disabled && pcZone('player').disabled && cash()==='39,750.00',
+      'Mất nhịp đếm cuối thì cả hai bàn khóa và giữ chip đã xác nhận',4500)
+    check(mobile('.mt-result').hidden && get('amount').value==='39,750.00',
+      'Hết giờ không tự tạo kết quả hoặc trừ thêm')
+    snapshot('C07',14,42)
     const oldDoc = frames.mobile.contentDocument
     child('mobile').location.reload()
     await until(()=>frames.mobile.contentDocument !== oldDoc && mobile('[data-zone="1"] .mt-stake')?.textContent==='2,000','Khôi phục chip sau khi tải lại giữa ván')
@@ -277,20 +271,73 @@
       'Vẫn đổi chip khi không có ô nào đang mở')
     snapshot('C03',8,45)
     pcZone('player').click()
-    pc('#desk-repeat').click()
-    check(pcZone('player').querySelector('.wager-sum').textContent==='40','PC X2 trên cùng bộ xử lý')
-    pc('#desk-cancel').click()
-    pcZone('player').click()
     mobile('[data-zone="0"]').click()
-    cmd('confirm')
-    cmd('confirm')
-    pc('#desk-confirm').click()
-    await until(()=>get('amount').value==='34,730.00' && cash()==='34,730.00','Dùng một ví, mỗi phiếu trừ đúng một lần')
+    await until(()=>get('amount').value==='32,750.00' && cash()==='32,750.00','Dùng một ví, mỗi phiếu trừ đúng một lần')
+    check(pc('#desk-confirm').disabled && pc('#desk-cancel').disabled &&
+      mobile('[data-zone="0"] use').getAttribute('href')==='#mt-disc-5000','Giữ nút PC và đúng mặt chip 5K')
     snapshot('C03',0,45)
-    await until(()=>get('amount').value==='44,770.00' && cash()==='44,770.00','Cả hai phiếu được trả đúng một lần')
+    await until(()=>get('amount').value==='46,750.00' && cash()==='46,750.00','Cả hai phiếu được trả đúng một lần')
     snapshot('C03',0,45)
     snapshot('C03',5,45)
     check(pcZone('player').disabled && mobile('[data-zone="0"]').disabled,'Không cược lại ván đã trả')
+    function payoutVisible(label,pcAmount,mobileAmount) {
+      const banner = pc('#gameMessage.message_win:not([hidden])')
+      const notice = mobile('.mt-notice.win:not([hidden])')
+      return banner?.querySelector('p')?.textContent === pcAmount &&
+        (label === 'Hòa' ? banner.querySelector('span')?.textContent === 'HÒA' :
+          !banner.querySelector('span') && !banner.classList.contains('message_refund')) &&
+        child('pc').getComputedStyle(banner).backgroundImage.includes('message_bg_win.png') &&
+        notice?.querySelector('img:not([hidden])')?.naturalWidth > 0 &&
+        notice.querySelector('span:first-of-type').textContent === label &&
+        notice.querySelector('.mt-notice-amount').textContent === mobileAmount
+    }
+    for (const [round,side,zone] of [[46,'player',1],[47,'banker',0]]) {
+      const target = mobile('[data-zone="'+zone+'"]')
+      snapshot('C03',12,round)
+      await until(()=>!pcZone(side).disabled && !target.disabled,'Mở ván mới trên hai bàn')
+      pcZone(side).click()
+      target.click()
+      await until(()=>get('amount').value==='39,750.00' && cash()==='39,750.00','Trừ đúng 2,000 và 5,000 chip')
+      snapshot('C03',0,round,pools,false,255,true)
+      await until(()=>payoutVisible('Hòa','+0.00','+0.00') && get('amount').value==='46,750.00' &&
+        cash()==='46,750.00','Hoàn đủ chip và dùng mẫu thắng để báo Hòa +0.00 trên hai bàn')
+      if (round === 46) await window.capturePayout?.('tie')
+      snapshot('C03',0,round,pools,false,255,true)
+      check(pcZone(side).disabled && target.disabled && cash()==='46,750.00','Không hoàn chip lần hai')
+    }
+    for (const [round,withMain,debited,paid] of [
+      [48,true,'32,750.00','102,750.00'], [49,false,'95,750.00','158,750.00']
+    ]) {
+      snapshot('C03',12,round)
+      if (withMain) {
+        pcZone('banker').click()
+        mobile('[data-zone="0"]').click()
+      }
+      pcZone('tie').click()
+      mobile('[data-zone="2"]').click()
+      await until(()=>get('amount').value===debited,'Xác nhận chip ở ô Hòa')
+      snapshot('C03',0,round,pools,false,255,true)
+      await until(()=>get('amount').value===paid && cash()===paid && payoutVisible('Thắng','+16,000.00','+40,000.00'),
+        'Trúng ô Hòa báo thắng 1:8 kể cả khi đặt kèm cửa chính')
+      if (withMain) await window.capturePayout?.('win')
+    }
+    snapshot('C03',12,50)
+    pcZone('player').click()
+    pcZone('player').click()
+    mobile('[data-zone="0"]').click()
+    chip(2000).click()
+    mobile('[data-zone="0"]').click()
+    mobile('[data-zone="0"]').click()
+    await until(()=>get('amount').value==='145,750.00' &&
+      pcZone('player').querySelector('.wager-sum').textContent==='4,000' &&
+      mobile('[data-zone="0"] .mt-stake').textContent==='9,000','Bấm liên tiếp giữ đủ từng mệnh giá')
+    pc('#desk-repeat').click()
+    cmd('repeat')
+    await until(()=>get('amount').value==='132,750.00' && cash()==='132,750.00' &&
+      pcZone('player').querySelector('.wager-sum').textContent==='8,000' &&
+      mobile('[data-zone="0"] .mt-stake').textContent==='18,000','X2 tự xác nhận một lần trên mỗi bàn')
+    snapshot('C03',0,50,pools,false,255,true)
+    await until(()=>get('amount').value==='158,750.00' && cash()==='158,750.00','Hoàn đủ các lần đặt và X2')
     snapshot('C07',8)
     get('play').click()
     await until(()=>oldSource.readyState==='ended' && child('mobile').baccaratPlayback?.domConnected && child('pc').baccaratPlayback?.domConnected,'Đổi nguồn ở cả hai cửa sổ')

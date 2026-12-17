@@ -1,42 +1,14 @@
-import {demoProfile, withdrawalMethods} from './data.js'
+import {demoProfile} from './data.js'
 import {sessionEntry} from './session.js'
+import {
+  debitWithdrawal, nextWithdrawalCode, validCents, validWithdrawal, validWithdrawalCode, withdrawal,
+} from './withdrawal-record.js'
+
+export {validWithdrawalCode}
 
 const key = 'v79.practice.wallet.v2'
 const money = new Intl.NumberFormat('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})
 export const formatBalance = amount => money.format(amount)
-
-const validCents = n => Number.isSafeInteger(n) && n >= 0
-const withdrawalPrefix = '512238'
-const suffixCount = 1_000_000
-
-export function validWithdrawalCode(code) {
-  return typeof code === 'string' && code.startsWith(withdrawalPrefix) && /^\d{12}$/.test(code)
-}
-
-// References are unique within this wallet. A collision must not change an older code.
-function nextWithdrawalCode(used) {
-  const start = Math.floor(Math.random() * suffixCount)
-  for (let offset = 0; offset < suffixCount; offset++) {
-    const suffix = (start + offset) % suffixCount
-    const code = withdrawalPrefix + String(suffix).padStart(6, '0')
-    if (!used.has(code)) return code
-  }
-  return null
-}
-
-function validWithdrawal(record) {
-  const method = withdrawalMethods.find(item => item.icon === record?.method)
-  return Boolean(method) && Number.isInteger(record.account) && record.account >= 0 && record.account < method.limit &&
-    Number.isInteger(record.amount) && record.amount >= method.min && record.amount <= method.max &&
-    validCents(record.afterCents) && Number.isSafeInteger(record.at) && Number.isFinite(new Date(record.at).getTime())
-}
-
-function withdrawal(cents, amount, method, account, used) {
-  const record = { at: Date.now(), amount, method, account, afterCents: cents - amount * 100 }
-  if (!validWithdrawal(record)) return null
-  record.code = nextWithdrawalCode(used)
-  return record.code ? record : null
-}
 
 // Commit the balance and its demo history together. Older builds saved just the balance.
 export function createWallet(initial, storage) {
@@ -75,6 +47,7 @@ export function createWallet(initial, storage) {
   if (missing.length) commit(cents, withdrawals)
 
   return {
+    connected: true,
     get balance() { return cents / 100 },
     get text() { return formatBalance(cents / 100) },
     get withdrawals() { return withdrawals.map(record => ({ ...record })) },
@@ -152,6 +125,7 @@ function releaseHolds(profile, matches, net = 0) {
 }
 
 function linkedWallet(store) {
+  const guest = typeof WifiAccount !== 'undefined' ? WifiAccount : null
   const expired = item => item?.until <= Date.now() && validCents(item.cents)
   async function recover() {
     if (!Array.isArray(store.state.holds) || !store.state.holds.some(expired)) return
@@ -164,13 +138,28 @@ function linkedWallet(store) {
     return Array.isArray(profile.withdrawals) ? profile.withdrawals.filter(validWithdrawal) : legacy.withdrawals
   }
   return {
+    get connected() { return !guest || guest.connected },
+    get historyPending() { return guest?.historyPending },
     get balance() { return store.state.balance },
     get text() { return this.balance === null ? '∞' : formatBalance(this.balance) },
     get withdrawals() { return historyOf(store.state).map(row => ({ ...row })) },
     get homeName() { return typeof store.state.homeName === 'string' ? store.state.homeName.slice(0, 40) : '' },
     get sexyName() { return typeof store.state.name === 'string' ? store.state.name.slice(0, 40) || 'Khách' : '' },
     beginRound() {
-      const id = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('')
+      if (guest) {
+        // The host owns the reservation and prices the dealt cards itself.
+        // Use the same queue so a quick exit cannot overtake its confirmation.
+        return {
+          reserve(amount, stillOpen, bets) {
+            return store.change(stillOpen, {kind:'bet', practice:true, round:id, bets})
+          },
+          close(net, result) {
+            const hand = result && {winner:result.winner, hands:result.hands}
+            return store.change(() => true, {kind:'settle', practice:true, round:id, result:hand, refund:!result})
+          },
+        }
+      }
       const same = item => item.id === id
       return {
         async reserve(amount, stillOpen, bets) {
@@ -186,11 +175,10 @@ function linkedWallet(store) {
             hold.until = Date.now() + 600000
             profile.balance = remaining / 100
             return true
-          }, {kind:'bet', round:id, bets})
+          })
         },
-        async close(net = 0, result) {
-          return store.change(profile => releaseHolds(profile, same, net),
-            {kind:'settle', round:id, result, refund:!result})
+        async close(net = 0) {
+          return store.change(profile => releaseHolds(profile, same, net))
         },
       }
     },
@@ -205,16 +193,9 @@ function linkedWallet(store) {
     },
     withdraw(amount, method, account) {
       // Lock and re-read the same record used to confirm and settle table bets.
-      return store.change(profile => {
-        if (profile.balance === null) return false
-        const records = historyOf(profile)
-        const used = new Set(records.map(row => row.code))
-        const row = withdrawal(Math.round(profile.balance * 100), amount, method, account, used)
-        if (!row) return false
-        profile.balance = row.afterCents / 100
-        profile.withdrawals = [row, ...records]
-        return true
-      }, {kind:'withdraw', amount})
+      return store.change(profile => guest ? guest.connected :
+        debitWithdrawal(profile, amount, method, account, legacy.withdrawals),
+        {kind:'withdraw', amount, method, account})
     },
   }
 }

@@ -13,7 +13,7 @@ async function textIs(page, selector, value) {
 }
 async function prepare(page, amount) {
   await page.fill('.wd-field input[inputmode=numeric]',String(amount))
-  await page.fill('.wd-code input','•')
+  await page.click('.wd-code[aria-pressed=false]')
   assert.ok(await page.isEnabled('.wd-submit'))
 }
 async function shot(page, file) {
@@ -84,7 +84,6 @@ async function main() {
     await table.reload()
     await table.click('[data-chip="2000"]')
     await table.click('[data-zone="0"]')
-    await table.click('[data-cmd="confirm"]')
     await check('1,999.50')
     await withdraw.fill('[inputmode=numeric]','3000')
     assert.ok(await withdraw.isDisabled('.wd-submit'))
@@ -121,7 +120,6 @@ async function main() {
     const localTable = await visit(offline+'#sexy/baccarat-c06')
     await localTable.click('[data-chip="5000"]')
     await localTable.click('[data-zone="0"]')
-    await localTable.click('[data-cmd="confirm"]')
     await textIs(localLobby,'.sexy-balance','4,900.00')
     // A 15 s countdown and a full six-card reveal can take over 27 s.
     await localTable.waitForFunction(()=>JSON.parse(localStorage.getItem('v79.practice.wallet.v2')).holds.length===0,null,{timeout:35000})

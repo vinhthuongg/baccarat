@@ -57,7 +57,7 @@ export function liveTable(tool, practice, {refresh, success, notify, payout}) {
       if (changed) slip = createSlip(practice,notify)
     }
   }
-  function finish(round, receipt) {
+  function finish(round, receipt, winner) {
     finished.add(round.id)
     if (finished.size > 150) finished.delete(finished.values().next().value)
     if (!valid(round)) return
@@ -67,25 +67,35 @@ export function liveTable(tool, practice, {refresh, success, notify, payout}) {
       engine.cancel()
       engine.sync()
     }
-    if (receipt) payout(receipt)
+    if (receipt) payout(receipt, winner)
     refresh()
   }
   async function settle(round, result) {
     if (round.settling || round.done) return
     round.settling = true
     try {
-      if (!engine) return finish(round, slip.settle(result))
+      if (!engine) return finish(round, slip.settle(result), result.winner)
       const ticket = await engine.settle(round.id,result)
       if (!ticket) return finish(round)
-      const bets = {}
-      zoneKeys.forEach((key,i) => { if (ticket.bets[key]) bets[i] = ticket.bets[key] })
-      const receipt = settlePractice(bets,result)
       const stakes = tool.wallet.state.balance === null ? ticket.bets : ticket.funded
+      const bets = {}
+      zoneKeys.forEach((key,i) => { if (stakes[key]) bets[i] = stakes[key] })
+      const receipt = settlePractice(bets,result)
       receipt.net = Math.round((ticket.receipt.paid - tool.wagers.total(stakes)) * 100) / 100
-      finish(round, receipt)
+      finish(round, receipt, result.winner)
     } catch {
       if (valid(round)) notify('Chưa lưu được kết quả ván')
     } finally { round.settling = false }
+  }
+  function settleIfReady() {
+    // The reveal may arrive while the host is acknowledging the last bet.
+    // Wait for all booked chips, even if this is the only result frame.
+    const next = current?.reveal
+    if (!next || current.done || current.settling || engine?.busy || slip.busy ||
+        !slip.canDouble || slip.canConfirm) return
+    const result = engine ? tool.wagers.sourceOutcome(next.display,session.booked)
+      : liveOutcome(next,zoneKeys.some((_,i) => i >= 3 && slip.confirmed(i)))
+    if (result) settle(current,result)
   }
   function update(next) {
     const parsed = next?.shoe && next.round
@@ -108,31 +118,36 @@ export function liveTable(tool, practice, {refresh, success, notify, payout}) {
     current.mask = current.done || current.settling ? 0 : open
     if (engine) current.mask = engine.trim()
     else slip.unstageClosed(current.mask)
-    if (!current.done && slip.canDouble && !slip.canConfirm && next.phase === 'reveal') {
-      const result = engine ? tool.wagers.sourceOutcome(next.display,session.booked)
-        : liveOutcome(next,zoneKeys.some((_,i) => i >= 3 && slip.confirmed(i)))
-      if (result) settle(current,result)
-    }
+    current.reveal = next.phase === 'reveal' ? next : null
+    settleIfReady()
     return current.mask
   }
   async function confirm() {
     const round = current
     if (!round?.mask || engine?.busy || !slip.canConfirm || disposed) return
     if (!engine) {
-      if (await slip.confirm() && valid(round)) success()
+      if (await slip.confirm() && valid(round) && !round.reveal) success()
+      if (valid(round)) settleIfReady()
       if (!disposed) refresh()
       return
     }
     try {
       const saved = engine.confirm()
       refresh()
-      if (await saved && valid(round)) success()
+      const booked = await saved
+      if (valid(round) && !booked) {
+        // A stream interruption can clear the draft before the wallet reply.
+        // Keep only bets the wallet actually accepted for the current round.
+        engine.cancel()
+        engine.sync()
+      } else if (valid(round) && round.mask) success()
     } catch (error) {
       if (valid(round)) {
         slip.cancel()
         notify(error.message)
       }
     } finally {
+      if (valid(round)) settleIfReady()
       if (!disposed) refresh()
     }
   }
@@ -143,6 +158,7 @@ export function liveTable(tool, practice, {refresh, success, notify, payout}) {
       if (!engine || engine.busy || disposed || current?.settling) return
       if (current && !current.done && engine.ticketFor(current.id)?.receipt) return finish(current)
       engine.sync()
+      settleIfReady()
       if (slip.available !== null && slip.available < 0) {
         slip.cancel()
         notify('Số dư không đủ')

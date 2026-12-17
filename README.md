@@ -11,14 +11,16 @@ Cần Node.js 24, npm, Windows PowerShell và bộ biên dịch .NET Framework `
 | Xem Mobile từ mã nguồn | `node v79-mobile/tests/serve-checks.mjs 8179 --source`, mở [trang cục bộ](http://127.0.0.1:8179/) |
 | Kiểm tra nhanh dữ liệu và logic Mobile | `node --test --test-isolation=none v79-mobile/tests/data.test.mjs v79-mobile/tests/table.test.mjs` |
 | Build thử và đối chiếu tài nguyên | `powershell.exe -NoProfile -File .\scripts\check.ps1` |
-| Build bản phát hành không cần key | Thoát bản chạy ở `dist\Baccarat.exe`, nhấp đúp `build.bat` |
+| Build bản phát hành trực tiếp, bỏ qua kiểm thử | Thoát bản chạy ở `dist\Baccarat.exe`, nhấp đúp `build.bat` |
 | Quản lý key của phiên bản cũ | `mo-quan-ly-key.bat` |
 
 Từ phiên bản 1.1.31, `Baccarat.exe` mở thẳng bảng điều khiển, không yêu cầu key hoặc kết nối máy chủ cấp phép. Thoát bản cũ trong khay hệ thống trước khi mở bản mới. Dữ liệu kích hoạt cũ trên máy được giữ nguyên.
 
+Từ bản 1.1.36, mục **Tab trình duyệt** liệt kê các tab thường của từng hồ sơ Chrome hoặc Edge đã kết nối. Trong mỗi hồ sơ, tải thư mục `dist/DOM-Bridge` hoặc tải lại tiện ích nếu đã cài từ thư mục này. Mở **Đồng bộ bàn Baccarat**, đặt tên dễ nhận biết rồi chọn **Kết nối hồ sơ**. Xem [cách chọn tab và kiểm tra hình trước khi phát](desktop/WiFi.md#chọn-tab-từ-nhiều-hồ-sơ-chrome-và-edge).
+
 Bản kiểm tra nằm trong `.artifacts/check/`. Có thể truyền `-EsbuildPath` để dùng esbuild có sẵn. Lệnh này không triển khai dịch vụ.
 
-Bản phát hành gồm `dist/Baccarat.exe`, `dist/V79-Mobile/index.html` và `dist/V79-Mobile.zip`. Đưa bản ZIP cho người dùng Mobile chạy độc lập. EXE nhúng trang web và tiện ích đồng bộ. Để lấy bản tiện ích khớp với EXE, dùng nút tải trong bảng điều khiển.
+Bản phát hành gồm `dist/Baccarat.exe`, `dist/V79-Mobile/index.html` và `dist/V79-Mobile.zip`. Trong bản 1.1.32, chọn **Mở trang chủ** rồi quét mã **Trang chủ V79** để dùng chung giao diện, tên, ví và lịch sử rút điểm mô phỏng với PC. Bản ZIP chạy độc lập với ví riêng. EXE nhúng trang web và tiện ích đồng bộ. Để lấy bản tiện ích khớp với EXE, dùng nút tải trong bảng điều khiển.
 
 Mỗi lần build Mobile, thư mục mới và ZIP được tạo cùng lúc trong thư mục tạm. Nếu thư mục cũ có tệp thêm, tệp đã sửa hoặc thiếu ZIP để đối chiếu, script giữ thư mục cũ dưới tên `V79-Mobile.previous-…` cạnh bản mới. Kiểm tra cảnh báo và lấy lại tệp cần giữ trước khi dọn bản cũ. Sửa giao diện tại `v79-mobile/src/` và `v79-mobile/styles/` để thay đổi được giữ qua lần build sau.
 
@@ -59,6 +61,8 @@ Nếu máy đã có Chromium, có thể đặt `CHROMIUM_TEST_BINARY` trỏ đ�
 | Thêm `-Ui` | Django, quản trị, sao lưu và khôi phục với dữ liệu tạm, khởi động EXE không cần key, giao diện PC và Mobile, QR, Wi-Fi, đồng bộ ví, lịch sử, độ trễ và giải mã DOM |
 
 Để thử riêng bản Windows đã build, chạy `python desktop/tests/startup.py`. Thêm `--fallback` khi cả hai cổng 8176 và 8177 đang trống để thử khởi động trong khay hệ thống với cổng dự phòng. Xem [kiểm thử máy chủ key](key-server/README.md#kiểm-thử) nếu chỉ sửa Django.
+
+`python desktop/tests/startup.py --ui` chạy cả `desktop/tests/home-parity.cjs`. Bài kiểm tra này so sánh cửa sổ trang chủ với liên kết QR trên trình duyệt cảm ứng ở 320, 360, 390, 430 và 480 px. Đặt `HOME_TEST_ENGINE=webkit` để kiểm tra phần này bằng WebKit khi đã cài trình duyệt đó. Khi thay ảnh AVIF trong `v79-mobile/media/banners` hoặc `v79-mobile/media/catalog`, cập nhật cả ảnh WebP cùng tên để trình duyệt chưa hỗ trợ AVIF hiển thị đúng.
 
 ## Dọn dự án
 

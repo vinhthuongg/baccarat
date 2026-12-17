@@ -160,6 +160,7 @@ async function disconnect(tabId) {
   const frame = (await chrome.storage.session.get(key))[key];
   if (!frame) return;
   await chrome.storage.session.remove(key);
+  tabRegistry.clear(tabId);
   await stopReader(tabId, frame.documentId);
   await chrome.scripting.executeScript({target:{tabId,documentIds:[frame.top]},func:publish,args:["",playbackOrigins]}).catch(() => {});
   await badge(tabId,"","Đã ngắt đồng bộ bàn");
@@ -255,10 +256,13 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     }
     const origins = frame.mobile ? mobileOrigins : playbackOrigins;
     const [sent] = await chrome.scripting.executeScript({target:{tabId,documentIds:[frame.top]},func:publish,args:[message.handle,origins]});
+    if (sent?.result) tabRegistry.snapshot(tabId, message.handle);
     return sent?.result === true;
   }).then(reply, () => reply(false));
   return true;
 });
+
+importScripts("registry.js");
 chrome.tabs.onRemoved.addListener(tabId => chrome.storage.session.remove([frameKey(tabId),videoKey(tabId),sourceChromeKey(tabId),"recording-"+tabId]));
 
 // The shared tab handle gives the desk an unguessable source ID. Only the

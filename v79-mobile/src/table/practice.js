@@ -36,7 +36,12 @@ export function createSlip(wallet, notify = () => {}) {
     pending = {}
     confirmed = {}
     if (round) {
-      round.close(receipt?.net, result).catch(() => notify('Chưa lưu được kết quả ván'))
+      // Unlimited local play has no reserved balance to release.
+      const saved = round.close(receipt?.net, result).then(changed => changed || wallet.balance === null, () => {
+        notify('Chưa lưu được kết quả ván')
+        return false
+      })
+      if (receipt) receipt.saved = saved
       round = undefined
     } else if (receipt?.net) wallet.apply(receipt.net)
     return receipt ?? settled
@@ -67,15 +72,19 @@ export function createSlip(wallet, notify = () => {}) {
     cancel() { pending = {} },
     async confirm() {
       if (busy || !any(pending)) return false
+      // Closing the board clears the visible draft. A debit already accepted
+      // by the wallet still belongs to this hand, even if its reply is late.
+      const booked = combined()
       if (wallet.beginRound) {
-        busy = true
         const draft = pending
         const amount = sum(draft)
-        round ??= wallet.beginRound()
+        busy = true
         try {
+          round ??= wallet.beginRound()
+          const target = round
           const bets = Object.fromEntries(Object.entries(draft).map(([i,item]) => [zoneKeys[i],item.amount]))
-          const saved = await round.reserve(amount, () => draft === pending && sum(draft) === amount, bets)
-          if (!saved || draft !== pending) {
+          const saved = await target.reserve(amount, () => draft === pending && sum(draft) === amount, bets)
+          if (!saved || target !== round) {
             if (draft === pending) {
               pending = {}
               notify('Số dư không đủ hoặc ô cược đã đóng')
@@ -83,11 +92,13 @@ export function createSlip(wallet, notify = () => {}) {
             return false
           }
         } catch {
+          // A later tap must never resubmit a failed or unacknowledged bet.
+          if (draft === pending) pending = {}
           notify('Chưa lưu được phiếu trên thiết bị này')
           return false
         } finally { busy = false }
       }
-      confirmed = combined()
+      confirmed = booked
       previous = confirmed
       pending = {}
       return true

@@ -52,7 +52,7 @@ function accountCard(method, index) {
       <path d="m10 6 2 6h6l-5 4 2 6-5-4-5 4 2-6-5-4h6z" fill="none" stroke="#e91b43" stroke-width="1.6" stroke-dasharray="1.5 .8"/>
       <text x="20" y="20" font-size="14.5" font-weight="900" fill="#074790">MB bank</text>
     </svg>` : `<b class="wd-wallet-name">${bank ? demoBanks[index] : method.name}</b>`}
-    <span class="wd-caption">${bank ? 'Tài khoản mẫu' : 'Ví mẫu'}</span>
+    <span class="wd-caption">${bank ? 'Tài khoản' : 'Ví'}</span>
     <strong>********${String(index).padStart(4, '0')}</strong>
     <span class="wd-owner">D*******</span>
     <span class="wd-date">Ngày liên kết ${bank ? 'thẻ' : 'ví'}<br>2026-01-01 00:00:00</span>
@@ -81,7 +81,9 @@ function accountSection(method, count, index) {
     <button class="wd-add" aria-label="Thêm ${method.icon === 'bank' ? 'thẻ' : 'ví'} mẫu" ${count >= method.limit ? 'hidden' : ''}></button>`
 }
 
-export function withdrawalPreview(guest = false) {
+const markHint = 'Chạm để mô phỏng'
+
+export function withdrawalPreview() {
   return `<section class="withdraw-view" aria-labelledby="wd-heading">
     ${walletHeader('withdraw')}
     ${methodTabs()}
@@ -105,42 +107,45 @@ export function withdrawalPreview(guest = false) {
       </label>
       <p id="wd-error" aria-live="polite"></p>
       <p class="wd-rate" hidden>Chưa có tỷ giá để quy đổi điểm.</p>
-      ${guest ? `<p class="wd-field wd-guest" id="wd-wallet-info">
-        <span>Ví mô phỏng</span>
-        <span>Trừ điểm trong ví chung.<br>Không chuyển tiền thật.</span>
-      </p>` : `<label class="wd-field wd-code">
+      <button type="button" class="wd-field wd-code" aria-pressed="false" aria-describedby="wd-wallet-info">
         <span>Mật khẩu rút tiền</span>
-        <input type="text" placeholder="Mật khẩu rút tiền" autocomplete="off"
-          autocorrect="off" autocapitalize="off" spellcheck="false">
-      </label>`}
-      <button class="wd-submit" disabled>Xác nhận</button>
+        <span aria-hidden="true">${markHint}</span>
+      </button>
+      <p id="wd-wallet-info">Chỉ trừ điểm trong ví mô phỏng. Không chuyển tiền thật.</p>
+      <button class="wd-submit" aria-describedby="wd-wallet-info" disabled>Xác nhận</button>
     </div>
   </section>`
 }
 
-export function mountWithdrawal(page, openPanel, showHistory, guest = false) {
+export function mountWithdrawal(page, openPanel, showHistory) {
   const methods = withdrawalMethods
-  page.innerHTML = withdrawalPreview(guest)
+  page.innerHTML = withdrawalPreview()
   const root = page.querySelector('.withdraw-view')
   const accounts = root.querySelector('.wd-accounts')
   const tabs = root.querySelector('.wd-tabs')
   const next = root.querySelector('.wd-next')
   const input = root.querySelector('[inputmode=numeric]')
-  const code = root.querySelector('.wd-code input')
+  const code = root.querySelector('.wd-code')
   const error = root.querySelector('#wd-error')
   const submit = root.querySelector('.wd-submit')
-  if (guest) submit.setAttribute('aria-describedby', 'wd-wallet-info')
   const counts = methods.map(method => method.empty ? 0 : 1)
   const selected = methods.map(() => 0)
   let current = 0
   let busy = false
 
+  // A fixed mark only. No keyboard, clipboard or autofill data enters the wallet.
+  function setMark(pressed) {
+    code.setAttribute('aria-pressed', String(pressed))
+    code.lastElementChild.textContent = pressed ? '••••••' : markHint
+  }
+
   function validate() {
-    const message = guest && (typeof WifiAccount === 'undefined' || !WifiAccount.connected) ? 'Đang kết nối với ví chung…' :
-      amountError(input.value, methods[current], practiceWallet.balance)
-    error.textContent = message
-    input.setAttribute('aria-invalid', Boolean(message))
-    submit.disabled = busy || !input.value || Boolean(message) || !counts[current] || (code && !code.value)
+    const connected = practiceWallet.connected
+    const message = connected ? amountError(input.value, methods[current], practiceWallet.balance) : ''
+    error.textContent = connected ? message : 'Đang kết nối với ví chung…'
+    input.setAttribute('aria-invalid', String(Boolean(message)))
+    submit.disabled = busy || !connected || !input.value || Boolean(message) || !counts[current] ||
+      code.getAttribute('aria-pressed') !== 'true'
   }
 
   function renderAccounts() {
@@ -149,10 +154,10 @@ export function mountWithdrawal(page, openPanel, showHistory, guest = false) {
   }
 
   function selectMethod(index) {
-    if (index < 0 || index >= methods.length) return
+    if (busy || index < 0 || index >= methods.length) return
     if (current !== index) {
       input.value = ''
-      if (code) code.value = ''
+      setMark(false)
     }
     current = index
     const last = index === methods.length - 1
@@ -179,11 +184,13 @@ export function mountWithdrawal(page, openPanel, showHistory, guest = false) {
   }, { passive: true })
 
   accounts.addEventListener('click', event => {
+    if (busy) return
     const choice = event.target.closest('[data-card]')
     if (choice) selected[current] = Number(choice.dataset.card)
     else if (event.target.closest('.wd-add') && counts[current] < methods[current].limit) {
       selected[current] = counts[current]++
     } else return
+    setMark(false)
     renderAccounts()
   })
   function refreshBalance() {
@@ -194,39 +201,28 @@ export function mountWithdrawal(page, openPanel, showHistory, guest = false) {
     refreshBalance()
     openPanel('Ví chính', `<p>Số dư hiện tại <b data-wallet-balance>${practiceWallet.text} K</b></p>`)
   }
-  // The practice wallet only needs a nonempty mark. Insert dots instead of the typed text.
-  code?.addEventListener('beforeinput', event => {
-    if (!event.cancelable || !event.inputType?.startsWith('insert')) return
-    event.preventDefault()
-    code.setRangeText('•'.repeat(event.data?.length || 1), code.selectionStart, code.selectionEnd, 'end')
+  code.onclick = () => {
+    setMark(code.getAttribute('aria-pressed') !== 'true')
     validate()
-  })
-  code?.addEventListener('input', () => {
-    // Some keyboards use non-cancelable composition edits.
-    const caret = code.selectionStart
-    code.value = '•'.repeat(code.value.length)
-    code.setSelectionRange(caret, caret)
-    validate()
-  })
+  }
   root.querySelector('.wd-history').onclick = () => {
-    if (code) code.value = ''
+    setMark(false)
     validate()
   }
   input.addEventListener('input', validate)
   submit.onclick = async () => {
     validate()
     if (submit.disabled) return
-    busy = submit.disabled = true
-    if (code) code.value = ''
+    busy = submit.disabled = code.disabled = input.readOnly = true
+    setMark(false)
     let saved = false
     try {
       saved = await practiceWallet.withdraw(Number(input.value), methods[current].icon, selected[current])
       if (saved) input.value = ''
     } catch {
-      error.textContent = guest ? 'Chưa xác nhận được giao dịch. Hãy kiểm tra kết nối và số dư ví chung.' :
-        'Không lưu được giao dịch trên thiết bị này.'
+      error.textContent = 'Chưa xác nhận được lần rút điểm. Hãy kiểm tra kết nối và lịch sử rút tiền.'
     } finally {
-      busy = false
+      busy = code.disabled = input.readOnly = false
     }
     if (!saved) {
       const message = error.textContent

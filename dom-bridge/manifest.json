@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Đồng bộ bàn Baccarat",
-  "version": "1.13.1",
+  "version": "1.14.0",
   "description": "Đồng bộ thông tin bàn, bộ đếm, bảng cầu, kết quả và thống kê với video từ tab bạn chia sẻ.",
   "minimum_chrome_version": "106",
-  "permissions": ["activeTab", "scripting", "contextMenus", "storage", "webNavigation"],
+  "permissions": ["activeTab", "scripting", "contextMenus", "storage", "webNavigation", "alarms", "offscreen"],
+  "optional_permissions": ["tabs", "tabCapture"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
   "background": {"service_worker": "worker.js"},
   "externally_connectable": {"matches":["http://127.0.0.1/*","http://localhost/*"]},

@@ -20,11 +20,33 @@
     #source-bet {margin:12px 0;padding:10px}
     #source-bet p {margin:8px 0 0}
     #source-bet select {margin:0 0 8px;font:inherit}
+    #profile {margin:10px 0 14px;padding:10px;border:1px solid #8887;border-radius:8px}
+    #profile p {font-size:13px;margin:6px 0;overflow-wrap:anywhere}
+    #profile button {margin-top:6px;text-align:center}
+    #profile input {box-sizing:border-box;width:100%;font:inherit;padding:6px;margin-top:4px}
+    #profile-share,#profile-connect {background:#1469b1;color:white}
   </style>
   <script defer src="popup.js"></script>
 </head>
 <body>
   <h1>Đồng bộ bàn Baccarat</h1>
+  <section id="profile" aria-label="Chia sẻ tab" hidden>
+    <p id="profile-state" role="status"></p>
+    <div id="profile-request" hidden>
+      <p id="profile-target"></p>
+      <button id="profile-share" type="button">Chia sẻ tab này</button>
+      <button id="profile-decline" type="button">Từ chối</button>
+    </div>
+    <button id="profile-stop" type="button" hidden>Dừng chia sẻ</button>
+    <div id="profile-setup" hidden>
+      <label for="profile-label">Tên hồ sơ</label>
+      <input id="profile-label" maxlength="60" autocomplete="off">
+      <p>Gửi tiêu đề và tên miền các tab thường đến bảng điều khiển trên máy này. Chỉ gửi hình khi bạn đồng ý chia sẻ tab.</p>
+      <button id="profile-connect" type="button">Kết nối hồ sơ</button>
+    </div>
+    <button id="profile-disconnect" type="button" hidden>Ngắt kết nối</button>
+    <p id="profile-error" role="alert" hidden></p>
+  </section>
   <p id="status" role="status">Đang tìm dữ liệu bàn trong tab này…</p>
   <div id="choices"></div>
   <button type="button" id="video-only" aria-pressed="false" hidden>Chỉ hiện video</button>

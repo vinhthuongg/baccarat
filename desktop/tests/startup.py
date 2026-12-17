@@ -63,7 +63,9 @@ def test_ui(tmp, origin):
         with zipfile.ZipFile(io.BytesIO(response.read())) as archive:
             archive.extractall(extension)
     env = dict(os.environ, BACCARAT_EXTENSION=str(extension))
-    for script in ("ui-copy.cjs", "wallet-sync.cjs", "wifi.cjs"):
+    if env.get("CHROMIUM_PROFILE_BINARY"):
+        run("node", "desktop/tests/tab-sources.cjs", env=env, timeout=120)
+    for script in ("ui-copy.cjs", "wallet-sync.cjs", "home-parity.cjs", "wifi.cjs"):
         run("node", "desktop/tests/" + script, env=env, timeout=170)
     if "--fixtures" in sys.argv:
         mobile = "v79-mobile/tests/serve-checks.mjs"

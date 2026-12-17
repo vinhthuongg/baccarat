@@ -8,7 +8,7 @@
 .catalog header {
   display: flex;
   align-items: center;
-  padding: 0 .085rem;
+  padding: var(--top) .085rem 0;
   height: var(--header-height);
 }
 .catalog header button:first-child { color: #279efa; font-size: .54rem; width: .55rem; }

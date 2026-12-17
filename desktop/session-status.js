@@ -1,17 +1,23 @@
 // Check the current desktop or QR session over the same origin as the page.
 (() => {
   const endpoint = document.currentScript.src
+  const wifi = !!document.querySelector('script[src="wifi-account.js"]')
   let failures = 0, running = false
   async function check() {
-    if (running) return
+    // The QR client already polls the publisher's profile. A sleeping tab or
+    // a temporary outage must not replace the page and lose its session URL.
+    if (running || document.hidden || (wifi && typeof WifiAccount !== 'undefined' && WifiAccount.connected)) return
     running = true
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 4000)
     try {
       const response = await fetch(endpoint, {method:'HEAD', cache:'no-store', signal:controller.signal})
-      if (response.ok && response.headers.get('content-type')?.startsWith('text/javascript')) failures = 0
+      if (wifi && ![403,404,410].includes(response.status)) return
+      if (wifi) failures = 3
+      else if (response.ok && response.headers.get('content-type')?.startsWith('text/javascript')) failures = 0
       else failures = response.status === 403 ? 3 : failures + 1
     } catch {
+      if (wifi) return
       failures++
     } finally {
       clearTimeout(timeout)

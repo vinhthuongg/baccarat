@@ -23,6 +23,10 @@
   filter:drop-shadow(0 2px 4px #000c); animation:desk-money-in .8s ease-in; }
 #gameMessage[hidden] { display:none; }
 #gameMessage.message_win { background-image:url("../../assets/table/ui/message_bg_win.png"); }
+/* Cover the embedded WIN with the blank section beside it, keeping the crown and coins. */
+#gameMessage.message_refund span { position:absolute; left:5%; top:26px; width:13.3333%;
+  background-image:inherit; background-size:750% 52px; background-position:21% -26px;
+  color:#c99b41; font:900 14px/17px Arial,Helvetica,sans-serif; }
 #gameMessage.message_lose { background-image:url("../../assets/table/ui/message_bg_lose.png"); }
 #gameMessage:is(.message_win,.message_lose) p { font:bold 24px/52px Arial,Helvetica,sans-serif;
   filter:drop-shadow(0 0 4px #000c); color:transparent; -webkit-text-fill-color:transparent;

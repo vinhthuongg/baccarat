@@ -30,7 +30,7 @@
     const p = el?.querySelector("p");
     const text = p && BaccaratResult.visible(el) && BaccaratResult.visible(p) ? p.innerText : "";
     const visible = Boolean(text.trim());
-    const kind = [...(el?.classList || [])].find(c => /^message_(gray|red|fail|success|win|lose)$/.test(c)) || "";
+    const kind = [...(el?.classList || [])].find(c => /^message_(gray|red|fail|success|win|lose|refund)$/.test(c)) || "";
     const signature = visible ? JSON.stringify([el.className,text]) : "";
     if (lastMessage === signature) return null;
     lastMessage = signature;

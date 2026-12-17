@@ -7,6 +7,7 @@ import {createSlip, runPractice} from './practice.js?v=17'
 import {liveTable} from './live.js?v=17'
 import {sampleTable} from './sample.js?v=17'
 import {drawRoads} from './roads.js?v=16'
+import {mountWifiStudio} from './wifi-stream.js'
 
 export function tableForRoute(id) {
   const key = id.match(/^sexy\/(baccarat-c?\d+)$/)?.[1]
@@ -36,8 +37,11 @@ function fly(root, pile, down, amount) {
   animation.onfinish = () => token.remove()
 }
 
-export function mountTable(page, table, openPanel) {
+export function mountTable(page, table, openPanel, studio = window.mountMobileStudio) {
   const code = table.name.split(' ').at(-1)
+  const title = document.title
+  const wifi = typeof WifiAccount === 'undefined' ? null : WifiAccount
+  let online = !wifi || wifi.connected
   page.innerHTML = tableView(code)
   const root = page.querySelector('.mt-board')
   const screen = root.parentElement
@@ -61,6 +65,8 @@ export function mountTable(page, table, openPanel) {
   let selected = initialChip, slip = createSlip(practiceWallet, paint.notify)
   let accountTimer
   let closeStudio, toolMode, toolProfile, live
+  const taps = []
+  let confirming = false
 
   function showAccount() {
     clearTimeout(accountTimer)
@@ -69,6 +75,7 @@ export function mountTable(page, table, openPanel) {
   }
 
   function stopSampleEffects() {
+    taps.length = 0
     if (!live) slip.finish()
     live?.stop()
     live = null
@@ -83,8 +90,8 @@ export function mountTable(page, table, openPanel) {
     if (closed) return
     if (toolMode === 'live' && toolProfile) paint.balance(live ? slip.available : toolProfile.balance, toolProfile.name)
     else paint.balance(slip.available, toolProfile?.name || practiceWallet.sexyName || undefined)
-    const open = state?.phase === 'open' && state.open && !live?.busy && !slip.busy
-    command('confirm').disabled = command('cancel').disabled = !open || !slip.canConfirm
+    const open = online && state?.phase === 'open' && state.open
+    command('confirm').disabled = command('cancel').disabled = !open || confirming || !slip.canConfirm
     const double = open && slip.canDouble
     middle.disabled = !double && !(open && slip.canRepeat)
     middle.querySelector('span').textContent = double ? 'X2' : 'Lặp lại'
@@ -100,11 +107,22 @@ export function mountTable(page, table, openPanel) {
     }
   }
 
-  function showResult({net, moves}) {
-    if (net) paint.payout(net)
+  async function showResult({net, moves, saved}, winner) {
+    const current = slip
     for (const {zone, down, amount} of moves) {
       fly(root, find(`[data-zone="${zone}"] .mt-pile`), down, amount)
     }
+    // A practice round can still be waiting on the Wi-Fi wallet. A live
+    // ticket is already settled, but the reveal frame must paint first.
+    const posted = await saved
+    if (closed || current !== slip || posted === false || state?.phase !== 'reveal') return
+    // A winning tie bet takes priority over a returned Player or Banker stake.
+    let zeroResult
+    if (winner === 'T' && net === 0) {
+      if (moves.some(move => move.zone === '2')) zeroResult = 'win'
+      else if (moves.some(move => move.zone === '0' || move.zone === '1')) zeroResult = 'tie'
+    }
+    paint.payout(net, zeroResult)
   }
 
   function useLive(tool) {
@@ -115,6 +133,10 @@ export function mountTable(page, table, openPanel) {
   }
 
   function display(next, reason) {
+    if (taps.length && (next?.phase !== 'open' || !next.open || next.id !== state?.id || next.table !== state?.table ||
+        next.shoe !== state?.shoe || next.round !== state?.round || next.roundLabel !== state?.roundLabel)) {
+      taps.length = 0
+    }
     if (next?.demo && next.phase === 'closed') {
       slip.cancel()
       clearTimeout(askTimer)
@@ -123,9 +145,9 @@ export function mountTable(page, table, openPanel) {
     const mask = live?.update(next)
     if (live) slip = live.slip
     state = live && next ? {...next,open:mask} : next
-    paint(state, reason)
+    paint(state && !online ? {...state, open:0} : state, reason)
     if (next?.demo && next.result?.winner) {
-      showResult(slip.settle(next.result))
+      showResult(slip.settle(next.result), next.result.winner)
     }
     controls()
   }
@@ -139,6 +161,12 @@ export function mountTable(page, table, openPanel) {
 
   async function connect() {
     if (choosing || detach || closed) return
+    // The LAN page receives the PC's published feed without capturing another tab.
+    if (wifi) {
+      if (!online) return panel('Nguồn dữ liệu', 'Hãy kiểm tra kết nối Wi-Fi và thử lại.')
+      if (!wifi.profile.streaming) return panel('Nguồn dữ liệu', 'Chọn Phát luồng trên máy tính rồi thử lại.')
+      return startStudio(mountWifiStudio)
+    }
     choosing = true
     try {
       const track = await chooseTrack()
@@ -167,12 +195,24 @@ export function mountTable(page, table, openPanel) {
       const message = toolMode === 'file' ? 'Video trên máy phát độc lập với ván mô phỏng.'
         : toolMode === 'live' ? 'Chip mô phỏng dùng chung số dư với bảng điều khiển. Kết quả dựa trên bàn đang phát. Cược không được gửi đến bàn nguồn.'
         : 'Đang chờ máy phát.'
+      if (!studio) {
+        openPanel('Bàn đang phát', `<p>${message}</p>
+          <button class="mt-source" data-source="local">Về bàn mô phỏng ${code}</button>`, 'mt-panel')
+        dialog.querySelector('[data-source=local]').onclick = () => {
+          dialog.close()
+          closeStudio()
+          closeStudio = toolMode = toolProfile = null
+          document.title = title
+          startPractice()
+        }
+        return
+      }
       return panel(table.name, message + ' Bạn có thể đổi nguồn, chỉnh độ trễ hoặc dừng phát trong bảng điều khiển.')
     }
     const info = state?.demo
-      ? 'Bàn mô phỏng dùng chung ví với trang chủ. Xác nhận sẽ trừ chip trong ví. Hủy hoặc hết giờ sẽ bỏ chip chưa xác nhận. Rời bàn trước khi có kết quả sẽ hoàn cả ván.'
+      ? 'Bàn mô phỏng dùng chung ví với trang chủ. Mỗi lần đặt chip, bàn tự xác nhận và trừ chip trong ví. Rời bàn trước khi có kết quả sẽ hoàn cả ván.'
       : 'Bạn có thể đặt chip mô phỏng khi bàn nguồn mở cược. Chip chỉ được ghi nhận trong ví trên thiết bị này.'
-    const source = detach ? 'Ngắt chia sẻ' : 'Chọn tab nguồn'
+    const source = detach ? 'Ngắt chia sẻ' : wifi?.profile.streaming ? 'Xem bàn đang phát' : 'Chọn tab nguồn'
     openPanel(table.name, `<p>${info}</p>
       <button class="mt-source" data-source="tab">${source}</button>
       ${state?.demo ? '' : '<button class="mt-source" data-source="local">Về bàn mô phỏng</button>'}`, 'mt-panel')
@@ -224,17 +264,42 @@ export function mountTable(page, table, openPanel) {
     chat:() => panel('Trò chuyện', 'Bàn này chưa hỗ trợ trò chuyện.'),
     'ask-b':() => ask('B'), 'ask-p':() => ask('P'),
     cancel:() => { slip.cancel(); paint.notify() },
-    repeat:() => {
-      if (!slip.doubleOrRepeat(state.open)) paint.notify(slip.error)
-      else paint.notify()
-    },
     confirm:async () => {
       if (!slip.canConfirm) return
       if (live) return live.confirm()
       const current = slip
-      if (await current.confirm() && current === slip && !closed) paint.success()
+      if (await current.confirm() && current === slip && !closed && state?.phase === 'open') paint.success()
       controls()
     },
+  }
+
+  // Keep each tap's denomination while a previous chip is waiting for the
+  // wallet. A repeat or X2 must use the chips actually booked by that point.
+  async function place(zone) {
+    taps.push({zone, chip:selected, double:zone === undefined && slip.canDouble})
+    if (confirming) return
+    confirming = true
+    try {
+      while (taps.length) {
+        live?.refreshClock()
+        if (!taps.length || closed || !online || state?.phase !== 'open' || !state.open) break
+        const tap = taps.shift()
+        const repeat = tap.zone === undefined
+        if (repeat ? tap.double !== slip.canDouble : !(state.open & (1 << tap.zone))) continue
+        if (repeat ? slip.doubleOrRepeat(state.open) : slip.place(tap.zone, tap.chip)) {
+          paint.notify()
+          const saved = commands.confirm()
+          controls()
+          await saved
+        } else if (!repeat && (slip.opposes?.(tap.zone) || slip.error === 'Không thể cược hai cửa đối nghịch')) {
+          paint.opposite()
+        } else paint.notify(slip.error)
+      }
+    } finally {
+      confirming = false
+      taps.length = 0
+      controls()
+    }
   }
 
   root.onclick = event => {
@@ -244,21 +309,16 @@ export function mountTable(page, table, openPanel) {
     if (chip) return selectChip(Number(chip))
     if (zone !== undefined || ['confirm','cancel','repeat'].includes(cmd)) {
       live?.refreshClock()
-      if (state?.phase !== 'open' || !state.open || live?.busy || slip.busy) return
-      if (zone !== undefined && !(state.open & (1 << zone))) return
-      if (zone !== undefined) {
-        if (slip.place(zone, selected)) paint.notify()
-        else if (slip.opposes?.(zone) || slip.error === 'Không thể cược hai cửa đối nghịch') paint.opposite()
-        else paint.notify(slip.error)
-      }
+      if (!online || state?.phase !== 'open' || !state.open) return
+      if (zone !== undefined || cmd === 'repeat') return place(zone)
+      if (confirming) return
     }
     if (cmd) commands[cmd]?.()
     controls()
   }
-  showAccount()
-  if (window.mountMobileStudio) {
+  function startStudio(mount) {
     display(null, 'Chờ máy phát')
-    closeStudio = window.mountMobileStudio(find('.mt-studio'), {
+    closeStudio = mount(find('.mt-studio'), {
       onMode(mode, tool) {
         toolMode = mode
         if (mode === 'file') return startPractice()
@@ -281,12 +341,22 @@ export function mountTable(page, table, openPanel) {
         }
       }
     })
-  } else startPractice()
+  }
+  showAccount()
+  if (studio) startStudio(studio)
+  else startPractice()
   const leave = event => {
+    taps.length = 0
     if (detach) disconnect()
     else if (!live && !event.persisted) slip.finish()
   }
   const syncWallet = () => {
+    if (wifi && online !== wifi.connected) {
+      online = wifi.connected
+      if (!online) taps.length = 0
+      if (state) paint(online ? state : {...state, open:0})
+      controls()
+    }
     if (toolMode === 'live' || slip.busy) return
     if (slip.available !== null && slip.available < 0) slip.cancel()
     controls()

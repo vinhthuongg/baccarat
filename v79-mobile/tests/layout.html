@@ -167,10 +167,12 @@
         while (!test() && performance.now() < end) await new Promise(resolve => setTimeout(resolve, 10))
         if (!test()) failed.push(label)
       }
-      const confirm = async () => {
-        tap('[data-cmd=confirm]')
-        await waitFor(() => doc.querySelector('.mt-notice.success:not([hidden])') &&
-          !doc.querySelector('.mt-added:not(:empty)'), 'wallet confirmation')
+      const waitForStake = async (cell,amount) => {
+        await waitFor(() => doc.querySelector(cell+' .mt-stake').textContent === amount &&
+          doc.querySelector('.mt-notice.success:not([hidden])') &&
+          !doc.querySelector('.mt-added:not(:empty)'), 'automatic confirmation '+cell+' '+amount)
+        if (!doc.querySelector('[data-cmd=confirm]').disabled ||
+            !doc.querySelector('[data-cmd=cancel]').disabled) failed.push('confirmed stake still editable')
       }
       await waitFor(() => doc.querySelector('.mt-wallet span')?.textContent === '10,000.00', 'initial balance')
       const player = '.mt-main [data-zone="0"]', banker = '.mt-main [data-zone="1"]'
@@ -205,47 +207,47 @@
       }
       if (doc.querySelectorAll('.mt-chip svg use').length !== 5) failed.push('chip artwork')
       if (style('.mt-chip[aria-pressed=true] b').color !== 'rgb(39, 39, 39)') failed.push('chip text')
-      tap('.mt-chip[data-chip="5000"]')
-      tap(zone)
+      // Measure transient labels separately from the timing of the wallet write.
+      paintPile(pile,0,5000,5000)
       checkPile('5,000','')
-      checkFunds('5,000.00')
       checkChip(zone,5000)
       if (style(zone+' .mt-added').backgroundColor !== 'rgb(37, 37, 37)' ||
           style(zone+' .mt-added').color !== 'rgb(255, 255, 255)' ||
           Math.abs(pile.firstElementChild.offsetWidth-46)>1) failed.push('pending chip')
-      tap('[data-cmd=cancel]')
+      paintPile(pile,2000,2000,2000)
+      checkPile('2,000','2,000')
+      const [added,saved] = pile.children
+      if (Math.abs(added.offsetWidth-46)>1 || Math.abs(saved.offsetWidth-46)>1 ||
+          Math.abs(pile.offsetHeight-38)>1 || added.offsetTop >= saved.offsetTop ||
+          style(zone+' .mt-stake').backgroundColor !== 'rgb(239, 184, 7)') failed.push('two label geometry')
+      paintPile(pile,0)
+      tap('.mt-chip[data-chip="5000"]')
       checkFunds('10,000.00')
-      tap('.mt-chip[data-chip="2000"]')
+      checkChip(zone,null)
+      tap('[data-cmd=settings]')
+      tap('[data-value="1000"]')
       tap(zone)
-      checkPile('2,000','')
-      checkFunds('8,000.00')
-      checkChip(zone,2000)
-      const checkOpposite = () => {
+      await waitForStake(zone,'1,000')
+      checkPile('','1,000')
+      checkFunds('9,000.00')
+      checkChip(zone,1000)
+      const checkOpposite = async () => {
         tap(other)
         const notice = doc.querySelector('.mt-notice')
-        if (!notice.matches('.opposite:not([hidden])') || notice.innerText !== 'Không thể cược hai cửa đối nghịch' ||
+        await waitFor(() => notice.matches('.opposite:not([hidden])'), 'opposite notice')
+        if (notice.innerText !== 'Không thể cược hai cửa đối nghịch' ||
             !notice.querySelector('img').hidden || !doc.querySelector(other+' .mt-pile').hidden ||
             style('.mt-notice').pointerEvents !== 'none') failed.push('opposite bet')
       }
-      checkOpposite()
-      checkPile('2,000','')
+      await checkOpposite()
+      checkPile('','1,000')
       tap('[data-cmd=repeat]')
-      if (!doc.querySelector('.mt-notice').hidden) failed.push('stale conflict')
-      checkPile('4,000','')
-      checkFunds('6,000.00')
-      tap('[data-cmd=cancel]')
-      checkFunds('10,000.00')
-      checkPile('','')
-      checkChip(zone,null)
-      if (!doc.querySelector('[data-cmd=confirm]').disabled) failed.push('cancel')
-      tap(zone)
-      if (doc.querySelector('.mt-notice.success')) failed.push('success before confirmation')
-      await confirm()
+      await waitForStake(zone,'2,000')
       const success = doc.querySelector('.mt-notice.success:not([hidden])')
       if (success?.innerText !== 'Đặt cược thành công' || !success.querySelector('img').hidden ||
           style('.mt-notice').color !== 'rgb(255, 255, 255)' || !style('.mt-notice').backgroundImage.includes('linear-gradient') ||
           success.offsetHeight !== 42 || success.scrollWidth > success.clientWidth) failed.push('confirmation notice')
-      checkOpposite()
+      await checkOpposite()
       checkPile('','2,000')
       checkFunds('8,000.00')
       const center = el => {
@@ -253,41 +255,30 @@
         return [r.left+r.width/2,r.top+r.height/2]
       }
       const aligned = (a,b) => center(a).every((n,i) => Math.abs(n-center(b)[i]) < .25)
-      checkChip(zone,2000)
+      checkChip(zone,1000)
       if (!aligned(pile.querySelector('svg'),doc.querySelector(zone)) ||
           !aligned(pile.querySelector('svg'),pile.querySelector('.mt-stake'))) failed.push('confirmed center')
-      tap('[data-cmd=repeat]')
-      checkPile('2,000','2,000')
-      const [added,saved] = pile.children
-      if (Math.abs(added.offsetWidth-46)>1 || Math.abs(saved.offsetWidth-46)>1 ||
-          Math.abs(pile.offsetHeight-38)>1 || added.offsetTop >= saved.offsetTop ||
-          style('.mt-added').backgroundColor !== 'rgb(37, 37, 37)' ||
-          style('.mt-stake').backgroundColor !== 'rgb(239, 184, 7)') failed.push('two label geometry')
       if (doc.querySelector('[data-cmd=repeat]').innerText.trim() !== 'X2' ||
           !doc.querySelector('[data-cmd=repeat] img').offsetWidth) failed.push('X2 icon')
-      for (const [action,rgb] of [['confirm','255, 195, 0'],['repeat','255, 225, 128'],['cancel','128, 119, 94']]) {
+      for (const [action,rgb] of [['confirm','92, 92, 92'],['repeat','255, 225, 128'],['cancel','92, 92, 92']]) {
         if (!style('[data-cmd='+action+']').backgroundImage.includes(rgb)) failed.push(action+' color')
       }
       tap('[data-cmd=cancel]')
+      tap('[data-cmd=confirm]')
       checkPile('','2,000')
+      checkFunds('8,000.00')
       tap('.mt-chip[data-chip="5000"]')
       tap(zone)
-      checkPile('5,000','2,000')
-      checkFunds('3,000.00')
-      checkChip(zone,5000)
-      tap('[data-cmd=cancel]')
-      checkFunds('8,000.00')
-      checkChip(zone,2000)
-      tap(zone)
-      await confirm()
+      await waitForStake(zone,'7,000')
       checkPile('','7,000')
       checkFunds('3,000.00')
       checkChip(zone,5000)
-      tap('.mt-chip[data-chip="50000"]')
+      tap('[data-cmd=settings]')
+      tap('[data-value="50000"]')
       const narrow = '.mt-side [data-zone="4"]'
       tap(narrow)
+      await waitFor(() => doc.querySelector('.mt-notice').innerText === 'Số dư không đủ', 'insufficient funds')
       checkFunds('3,000.00')
-      if (doc.querySelector('.mt-notice').innerText !== 'Số dư không đủ') failed.push('insufficient funds')
       checkChip(narrow,null)
       // Measure an oversized label without funding the slip from the test tab.
       const sample = doc.querySelector(narrow+' .mt-pile')
@@ -298,19 +289,16 @@
       paintPile(sample,0)
       tap('[data-cmd=settings]')
       tap('[data-value="500"]')
+      // Burst across several cells while the first confirmation is in flight.
       tap(tie)
-      checkChip(tie,500)
-      for (const i of [3,4,5,6,7]) {
-        const cell = '[data-zone="'+i+'"]'
-        tap(cell)
-        checkChip(cell,500)
-      }
-      await confirm()
+      for (const i of [3,4,5,6,7]) tap('[data-zone="'+i+'"]')
+      await waitForStake('[data-zone="7"]','500')
+      for (const i of [2,3,4,5,6,7]) checkChip('[data-zone="'+i+'"]',500)
       checkFunds('0.00')
       tap('[data-cmd=repeat]')
+      await waitFor(() => doc.querySelector('.mt-notice').innerText === 'Số dư không đủ', 'unfunded X2')
       checkFunds('0.00')
-      if (doc.querySelector('.mt-notice').innerText !== 'Số dư không đủ' ||
-          doc.querySelector('.mt-added:not(:empty)')) failed.push('unfunded X2')
+      if (doc.querySelector('.mt-added:not(:empty)')) failed.push('unfunded X2')
       for (const cell of doc.querySelectorAll('.mt-zone')) {
         const token = cell.querySelector('.mt-pile')
         if (cell.matches(other)) {

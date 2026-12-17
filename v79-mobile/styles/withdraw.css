@@ -167,14 +167,14 @@
 .wd-field:focus-within { border-color: #3b79f3; }
 .wd-field input:focus { outline: 0; }
 #wd-error, .wd-rate { color: #ec2529; }
-.wd-code, .wd-guest {
+.wd-code {
   margin-top: .35rem;
   grid-template-columns: auto 1fr;
   gap: .2rem;
 }
-.wd-code input { text-align: right; }
-.wd-guest { height: auto; min-height: 1.05rem; }
-.wd-guest span:last-child { text-align: right; color: #475569; font-size: max(12px, .25rem); line-height: 1.35; }
+.wd-code span:last-child { text-align: right; color: #496382; font-size: .3rem; }
+.wd-code[aria-pressed=true] span:last-child { color: #0a0a0a; letter-spacing: .04rem; }
+#wd-wallet-info { margin-top: .15rem; color: #475569; font-size: max(12px, .24rem); line-height: 1.4; }
 .wd-submit {
   margin-top: .24rem;
   width: 100%;

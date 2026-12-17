@@ -152,9 +152,10 @@ function tableNotices(node) {
     node.hidden = !text
     if (text && duration) timer = setTimeout(() => flash(), duration)
   }
-  function payout(net) {
-    if (!net || !Number.isFinite(net)) return
-    flash(net > 0 ? 'Thắng' : 'Thua', 2500, net > 0 ? 'win' : 'loss', payoutMoney.format(net))
+  function payout(net, zeroResult) {
+    if (!Number.isFinite(net) || (net === 0 && !zeroResult)) return
+    const label = net < 0 ? 'Thua' : zeroResult === 'tie' ? 'Hòa' : 'Thắng'
+    flash(label, 2500, net < 0 ? 'loss' : 'win', payoutMoney.format(net))
   }
   function opposite() {
     flash('Không thể cược hai cửa đối nghịch', 2000, 'opposite')

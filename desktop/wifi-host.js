@@ -63,7 +63,10 @@ function wifiEncoder(source, delay, framing, publish, failed) {
       await publish(new Blob([meta,"\n",jpeg],{type:"application/octet-stream"}),board);
       if (closed) return;
       if (delay()) {
-        const image = await createImageBitmap(jpeg);
+        // A local preview decode failure must not stop the published stream.
+        let image;
+        try { image = await createImageBitmap(jpeg); }
+        catch { return; }
         if (closed) return image.close();
         preview?.close();
         preview = image;
@@ -167,9 +170,44 @@ function createWifiShare(delay, framing) {
       reveal = false;
     }
   }
-  function post(session, action, body = "", keepalive = false) {
-    return fetch("/wifi/" + action, {method:"POST",body,keepalive,cache:"no-store",
-      headers:{"X-Baccarat-Publisher":session.id}});
+  const readyText = "Quét mã QR hoặc mở liên kết trên thiết bị cùng mạng Wi-Fi";
+  async function post(session, action, body = "") {
+    const path = "/wifi/" + action;
+    const options = {method:"POST",body,cache:"no-store",headers:{"X-Baccarat-Publisher":session.id}};
+    if (action === "stop") return fetch(path,{...options,keepalive:true});
+    const replaceable = action === "frame" || action === "ping";
+    let pause = 250;
+    while (session === active) {
+      const controller = new AbortController();
+      const timer = setTimeout(()=>controller.abort(),action === "frame" ? 3000 : 7000);
+      try {
+        const response = await fetch(path,{...options,signal:controller.signal});
+        const value = await response.text();
+        if (response.ok) {
+          session.lastContact = Date.now();
+          if (session === active && session.reconnecting) {
+            session.reconnecting = false;
+            status.textContent = readyText;
+          }
+          return {ok:true,value};
+        }
+        // Another controller now owns this port, or the session was revoked.
+        if (action === "start" || (response.status < 500 && response.status !== 429)) return {ok:false,value};
+      } catch { /* Retry temporary local transport failures with the same session. */ }
+      finally { clearTimeout(timer); }
+      if (active !== session) break;
+      const silence = Date.now()-session.lastContact;
+      if (action === "start" || silence > 90000) throw Error();
+      if (silence > 3000) {
+        session.reconnecting = true;
+        status.textContent = "Đang kết nối lại với máy phát…";
+      }
+      // Never replay delayed frames. The encoder will send the newest one.
+      if (replaceable) return null;
+      await new Promise(resolve=>setTimeout(resolve,pause));
+      pause = Math.min(2000,pause*2);
+    }
+    throw Error();
   }
   function reset(message) {
     const old = active;
@@ -178,7 +216,7 @@ function createWifiShare(delay, framing) {
       clearInterval(old.timer);
       old.encoder?.close();
       old.ledger?.close();
-      post(old,"stop","",true).catch(()=>{});
+      post(old,"stop").catch(()=>{});
     }
     select(null);
     el("address").hidden = count.hidden = qr.hidden = true;
@@ -191,21 +229,22 @@ function createWifiShare(delay, framing) {
     reset();
     el("panel").hidden = false;
     status.textContent = "Đang bật chia sẻ qua Wi-Fi…";
-    const session = active = {id:crypto.randomUUID()};
+    const session = active = {id:crypto.randomUUID(),lastContact:Date.now()};
     const failed = () => {
       if (active === session) reset("Đã ngắt chia sẻ Wi-Fi. Kiểm tra kết nối rồi bật lại.");
     };
     async function update(action, body) {
       const response = await post(session,action,body);
+      if (!response) return;
       if (!response.ok) throw Error();
-      const n = Number(await response.text());
+      const n = Number(response.value);
       if (session === active) count.textContent = n + " lượt xem trực tiếp";
       session.last = Date.now();
     }
     try {
       const res = await post(session,"start");
-      const value = await res.text();
-      if (active !== session) { post(session,"stop","",true).catch(()=>{}); return; }
+      const value = res.value;
+      if (active !== session) { post(session,"stop").catch(()=>{}); return; }
       if (!res.ok) return reset(value || "Không thể chia sẻ qua Wi-Fi.");
       const url = new URL(value);
       if (url.protocol !== "http:" || !/^\/[a-f0-9]{32}\/$/.test(url.pathname)) throw Error();
@@ -215,7 +254,7 @@ function createWifiShare(delay, framing) {
       session.url = url;
       drawCode();
       count.textContent = "0 lượt xem trực tiếp";
-      status.textContent = "Quét mã QR hoặc mở liên kết trên thiết bị cùng mạng Wi-Fi";
+      status.textContent = readyText;
       session.startVideo = () => {
         session.ledger.publish();
         drawCode();
@@ -227,7 +266,9 @@ function createWifiShare(delay, framing) {
       };
       if (source) session.startVideo();
       session.timer = setInterval(()=>{
-        if (!session.last || Date.now()-session.last > 1800) update("ping").catch(failed);
+        if (session.pinging || Date.now()-session.last < 1800) return;
+        session.pinging = true;
+        update("ping").catch(failed).finally(()=>{session.pinging=false;});
       },2500);
     } catch { failed(); }
   }
@@ -264,7 +305,7 @@ function createWifiShare(delay, framing) {
     },
     stop() {
       source = null;
-      selected = "sexy";
+      // Renew the session token without changing the screen the user chose.
       reveal = false;
       reset();
       el("panel").hidden = true;

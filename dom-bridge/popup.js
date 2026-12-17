@@ -165,6 +165,50 @@ async function scan() {
   }
 }
 
+function setupProfile() {
+  const el = key => document.getElementById("profile" + (key ? "-" + key : ""));
+  let busy = false, pending, latest = 0;
+  async function refresh() {
+    const revision = ++latest;
+    const data = await request("profile-status").catch(()=>null);
+    if (busy || !data || revision !== latest) return;
+    el().hidden = false;
+    el("setup").hidden = data.enabled;
+    el("disconnect").hidden = !data.enabled;
+    el("stop").hidden = !data.sharing;
+    if (!el("label").value && document.activeElement !== el("label")) el("label").value = data.label;
+    el("state").textContent = !data.enabled ? data.browser :
+      data.browser + " · " + data.label + " · " + (data.sharing ? "Đang chia sẻ" :
+        data.connected ? "Đã kết nối" : "Đang chờ bảng điều khiển");
+    pending = data.pending;
+    el("request").hidden = !pending;
+    el("target").textContent = pending ? "Chia sẻ hình ảnh và dữ liệu bàn của tab “" + data.title + "” với bảng điều khiển?" : "";
+  }
+  for (const action of ["connect","disconnect","share","decline","stop"]) {
+    el(action).onclick = async () => {
+      if (busy) return;
+      busy = true;
+      el("error").hidden = true;
+      for (const b of el().querySelectorAll("button")) b.disabled = true;
+      try {
+        if (action === "connect" && !await chrome.permissions.request({
+          permissions:["tabs","tabCapture"], origins:["http://127.0.0.1/*"]
+        })) throw Error("Cần quyền xem tab và kết nối với máy này để hiển thị danh sách.");
+        await request("profile-"+action,{label:el("label").value,id:pending});
+      } catch (error) {
+        el("error").textContent = /[À-ỹ]/.test(error.message) ? error.message : "Chưa thể kết nối. Hãy kiểm tra quyền của tiện ích.";
+        el("error").hidden = false;
+      } finally {
+        busy = false;
+        for (const b of el().querySelectorAll("button")) b.disabled = false;
+        refresh();
+      }
+    };
+  }
+  refresh();
+  setInterval(()=>{ if (!busy) refresh(); },1000);
+}
+
 retry.onclick = scan;
 document.getElementById("export").onclick = async () => {
   try {
@@ -182,6 +226,7 @@ document.getElementById("export").onclick = async () => {
 chrome.tabs.query({active:true,currentWindow:true}).then(([tab]) => {
   if (!tab?.id) throw Error("Hãy mở tiện ích từ tab nguồn.");
   tabId = tab.id;
+  if (!tab.incognito && chrome.permissions) setupProfile();
   return scan();
 }).catch(() => { statusText.textContent = "Hãy mở tiện ích từ tab có bàn đang phát."; });
 

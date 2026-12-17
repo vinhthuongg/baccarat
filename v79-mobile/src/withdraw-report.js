@@ -4,8 +4,8 @@ import { formatBalance, practiceWallet, validWithdrawalCode } from './wallet.js'
 
 const periods = ['Hôm nay', 'Hôm qua', 'Một tuần']
 const processing = 'Đang xử lý'
-const recorded = 'Đã ghi nhận trên máy'
-const practiceCompleted = 'Rút tiền thành công (mô phỏng)'
+const recorded = 'Đang xử lý'
+const practiceCompleted = 'Rút tiền thành công'
 const statuses = ['TẤT CẢ', processing, recorded, 'Xét duyệt thất bại',
   practiceCompleted, 'Rút tiền thất bại', 'Thanh toán một phần']
 const stages = [
@@ -112,6 +112,14 @@ export function reportRows(records, range, selected = 0, now = Date.now()) {
   </div>`
 }
 
+function currentRows(records, range, selected, time) {
+  if (practiceWallet.historyPending) {
+    const status = practiceWallet.connected ? 'Đang tải lịch sử rút điểm…' : 'Chờ kết nối với ví chung…'
+    return `<p class="wr-empty" role="status">${status}</p>`
+  }
+  return reportRows(records, range, selected, time)
+}
+
 export function reportView(now = new Date(), records = practiceWallet.withdrawals) {
   const range = reportRange(0, now)
   return `<section class="withdraw-report" aria-labelledby="wd-heading">
@@ -125,7 +133,7 @@ export function reportView(now = new Date(), records = practiceWallet.withdrawal
         <button class="wr-status" aria-haspopup="dialog">${statuses[0]}</button>
         <button class="wr-dates" aria-haspopup="dialog">${calendarIcon}<span>${rangeLabel(range)}</span></button>
       </div>
-      <div class="wr-results" aria-live="polite">${reportRows(records, range, 0, now.getTime())}</div>
+      <div class="wr-results" aria-live="polite">${currentRows(records, range, 0, now.getTime())}</div>
     </div>
     <dialog class="wr-sheet"></dialog>
   </section>`
@@ -186,7 +194,7 @@ export function mountWithdrawalReport(page) {
   function updateResults(keepPosition = false, time = Date.now()) {
     const results = panel.querySelector('.wr-results')
     const top = keepPosition && results.querySelector('.wr-records')?.scrollTop
-    results.innerHTML = reportRows(records, range, selected, time)
+    results.innerHTML = currentRows(records, range, selected, time)
     const list = results.querySelector('.wr-records')
     if (list && top) list.scrollTop = top
   }

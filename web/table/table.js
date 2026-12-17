@@ -10,12 +10,13 @@
     ["small-tiger", "Tiểu Hổ", "1:22"],
   ];
   const main = [["player", "Tay con", "1:1"], ["tie", "Hòa", "1:8"], ["banker", "Nhà Cái", "1:0.95"]];
-  const chips = [10, 20, 50, 100, 200];
+  const chips = [1000, 2000, 5000, 10000, 50000];
+  const chipLabel = value => value / 1000 + "K";
   const format = new Intl.NumberFormat("en-US");
   const handsView = createHandsView(desk, consoleBox);
   const chipAnimation = createChipAnimation(desk, consoleBox, format);
   const payoutFormat = new Intl.NumberFormat("en-US", {
-    minimumFractionDigits:2, maximumFractionDigits:2, signDisplay:"exceptZero"
+    minimumFractionDigits:2, maximumFractionDigits:2, signDisplay:"always"
   });
   const sessions = new Map();
   const uniqueId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,"0")).join("");
@@ -27,7 +28,7 @@
   let key = null;
   let session;
   let timer;
-  let selectedChip = 20;
+  let selectedChip = 2000;
   let sound = false;
   let audio;
   let phase;
@@ -40,16 +41,23 @@
   let domMode = false;
   let sourceState = null;
   const gameMessage = byId("gameMessage");
+  const tieLabel = element("span");
   let hideMessageTimer, sourceNoticeKey;
   let showingPayout = false;
   function drawMessage(text="", classes="", duration=0) {
     clearTimeout(hideMessageTimer);
-    showingPayout = classes === "message_win" || classes === "message_lose";
+    showingPayout = classes === "message_win" || classes === "message_lose" || classes === "message_refund";
     gameMessage.hidden = true;
     gameMessage.className = "";
+    tieLabel.remove();
     gameMessage.firstElementChild.textContent = text;
     if (!text) return;
-    gameMessage.className = classes.split(/\s+/).find(c=>/^message_(gray|red|success|fail|win|lose)$/.test(c)) || "message_gray";
+    gameMessage.className = classes.split(/\s+/).find(c=>/^message_(gray|red|success|fail|win|lose|refund)$/.test(c)) || "message_gray";
+    if (classes === "message_refund") {
+      gameMessage.classList.add("message_win");
+      tieLabel.textContent = t("HÒA","TIE");
+      gameMessage.prepend(tieLabel);
+    }
     void gameMessage.offsetWidth;
     gameMessage.hidden = false;
     if (duration) hideMessageTimer = setTimeout(() => {
@@ -76,7 +84,12 @@
     // Match the stakes used for the receipt, independently of the chip animation.
     const stakes = BaccaratWallet.state.balance === null ? ticket.bets : ticket.funded;
     const net = Math.round((ticket.receipt.paid - total(stakes)) * 100) / 100;
-    if (net !== 0) drawMessage(payoutFormat.format(net),net > 0 ? "message_win" : "message_lose",2500);
+    const tie = ticket.receipt.winner === "T";
+    if (net !== 0 || (tie && stakes.tie)) {
+      drawMessage(payoutFormat.format(net),net < 0 ? "message_lose" : "message_win",2500);
+    } else if (tie && (stakes.player || stakes.banker)) {
+      drawMessage(payoutFormat.format(0),"message_refund",2500);
+    }
   }
   const autoBet = element("input");
   autoBet.type = "checkbox";
@@ -95,7 +108,7 @@
   const assetPath = name => asset("table/" + name);
   const {score,mainZone,rates} = BaccaratSettlement;
   const wagers = BaccaratWagers.create({
-    wallet:BaccaratWallet, session:() => session,
+    wallet:BaccaratWallet, session:() => session, reserve:true,
     round:() => key ? activeRound() : null,
     mask:() => !key || phase !== "open" ? 0 : studioDom.active ? sourceMask : BaccaratWagers.all,
     refreshClock:accepting
@@ -168,9 +181,9 @@
   function chipRack() {
     byId("chip-rack").replaceChildren(...chips.map(n => {
       const chip = element("button", undefined, "desk-chip");
-      chip.setAttribute("aria-label", "Chip " + n);
+      chip.setAttribute("aria-label", "Chip " + chipLabel(n));
       chip.setAttribute("aria-pressed", String(selectedChip === n));
-      chip.append(picture("table/ui/chip-" + n + ".svg", ""),element("b",String(n)));
+      chip.append(picture("table/ui/chip-" + n + ".svg", ""),element("b",chipLabel(n)));
       chip.onclick = () => {
         selectedChip = n;
         for (const item of byId("chip-rack").children) item.setAttribute("aria-pressed", String(item === chip));
@@ -247,8 +260,7 @@
       addition.textContent = addition.hidden ? "" : "+" + format.format(pending);
     }
     const amount = total(session.draft);
-    byId("desk-confirm").disabled = wagers.busy || phase !== "open" || !amount;
-    byId("desk-cancel").disabled = phase !== "open" || !amount;
+    byId("desk-confirm").disabled = byId("desk-cancel").disabled = wagers.busy || phase !== "open" || !amount;
     byId("desk-repeat").textContent = amount || total(session.booked) ? "X2" : "Lặp lại";
     byId("desk-repeat").disabled = !total(repeatAmounts());
   }
@@ -262,9 +274,15 @@
     if (sides.length) confirmSlip(sides[Math.floor(Math.random() * sides.length)]);
   }
 
+  let queuedDraft;
   async function confirmSlip(autoZone) {
-    if (wagers.busy || !accepting() || (!autoZone && !total(session.draft))) return;
-    if (!activeRound()) return notice("Chờ tên bàn và mã ván để xác nhận");
+    if (!key || wagers.busy || !accepting() || (!autoZone && !total(session.draft))) return;
+    if (!activeRound()) {
+      wagers.cancel();
+      refreshSlip();
+      return notice("Chờ tên bàn và mã ván để xác nhận");
+    }
+    const draft = session.draft;
     const revision = autoBetRevision, chip = selectedChip;
     try {
       const saved = wagers.confirm(autoZone ? {zone:autoZone,chip,
@@ -276,12 +294,21 @@
       drawMessage(message,"message_success",2000);
       beep();
     } catch (error) {
+      if (!key || session.draft !== draft) return;
       if (autoZone) autoBet.checked = false;
+      else wagers.cancel();
       const message = (autoZone ? "Đã tắt tự cược · " : "") + (error.message || "Chưa lưu được cược");
       notice(message);
       drawMessage(message,"message_fail",2000);
     } finally {
-      if (key) refreshSlip();
+      // confirm() removes only the amounts it saved. A new round or a
+      // cancellation replaces the draft, invalidating any queued clicks.
+      const next = queuedDraft;
+      queuedDraft = null;
+      if (key) {
+        refreshSlip();
+        if (next === session.draft) confirmSlip();
+      }
     }
   }
 
@@ -290,7 +317,10 @@
       notice(error);
       return drawMessage(error,"message_fail",2000);
     }
-    refreshSlip();
+    if (wagers.busy) {
+      queuedDraft = session.draft;
+      refreshSlip();
+    } else confirmSlip();
   }
 
   function repeatSlip() {
@@ -639,7 +669,7 @@
     commission() { showPanel("No Comm", element("p","Tỷ lệ trả thưởng trên bàn mô phỏng"), ...main.map(z=>element("p",z[1]+" · "+z[2]))); },
     mode() { showPanel("Lối chơi Long Hổ",...side.map(z=>element("p",z[1]+" · "+z[2])),
       element("p","Long Hổ đấu trên bàn mô phỏng thắng khi Tay con 7 điểm và Nhà cái 6 điểm. Tổng 4, 5 hoặc 6 lá lần lượt trả 30, 40 hoặc 100 lần tiền lời, cộng lại chip gốc.")); },
-    "chip-settings"() { showPanel("Chọn chip", ...chips.map(n=>choice(String(n),()=>{ selectedChip=n; chipRack(); panel.close(); },n===selectedChip))); },
+    "chip-settings"() { showPanel("Chọn chip", ...chips.map(n=>choice(chipLabel(n),()=>{ selectedChip=n; chipRack(); panel.close(); },n===selectedChip))); },
     "banker-ask"() { ask("B"); }, "player-ask"() { ask("P"); },
     "road-info"() { showPanel("Bảng cầu",element("p","B · Nhà cái    P · Tay con    T · Hòa"),element("p","Vạch xanh trên cầu lớn ghi nhận ván hòa. Cầu hạt ghi từng ván theo cột từ trên xuống.")); },
   };

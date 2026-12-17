@@ -31,13 +31,21 @@ export function carousel(root, images, label) {
 
   images.forEach(({ src, alt }, index) => {
     const img = new Image()
-    img.src = src
     img.alt = alt
+    let slide = img
+    if (src.endsWith('.avif')) {
+      slide = document.createElement('picture')
+      const source = document.createElement('source')
+      source.type = 'image/avif'
+      source.srcset = src
+      slide.append(source, img)
+    }
+    img.src = src.replace(/\.avif$/, '.webp')
     img.draggable = false
     const dot = document.createElement('button')
     dot.ariaLabel = `Ảnh ${index + 1} trên ${images.length}`
     dot.onclick = () => select(index)
-    track.append(img)
+    track.append(slide)
     dots.append(dot)
   })
 

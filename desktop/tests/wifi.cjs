@@ -34,10 +34,11 @@ async function main() {
         ctx.fillStyle=window.testColor; ctx.fillRect(0,0,960,540)
         ctx.fillStyle='white';ctx.fillText(String(++n),480,420)
       },38)
-      window.testBoard = (seconds, round=15) => {
-        const result = seconds ? null : ['P',[9,'h09','c10',null],[5,'s07','d08',null]]
+      window.testBoard = (seconds, round=15, tie=false) => {
+        const result = seconds ? null : tie ? ['T',[9,'h09','c10',null],[9,'s09','d10',null]] :
+          ['P',[9,'h09','c10',null],[5,'s07','d08',null]]
         raw=JSON.stringify(['baccarat-dom/8',id,Date.now(),true,seconds,seconds===1?Date.now():null,
-          '90','i0','90','BB..........','B0' + '.'.repeat(28),result,'a23.b17.c1.d41',seconds ? 0 : 1,
+          '90','i0','90','BB..........','B0' + '.'.repeat(28),result,'a23.b17.c1.d41',seconds ? 0 : tie ? 4 : 1,
           255,seconds ? 255 : 0,false,'Baccarat C08','Trò chơi 26322 / '+round,[1,'message_lose','PRIVATE_NOTICE'],
           '10-1M|2.2M;2149;82%|498.3K;754;18%|61.7K;274;'])
         track?.dispatchEvent(new Event('capturehandlechange'))
@@ -84,14 +85,14 @@ async function main() {
     await form.goto(homeURL)
     await form.waitForFunction(()=>document.querySelector('.member-name [data-home-name]')?.textContent==='PRIVATE_HOME')
     await form.tap('[data-action=withdraw]')
-    await form.waitForSelector('.wd-guest')
+    await form.waitForSelector('.wd-code')
     const local=await controls.newPage()
     log(local,'local withdrawal')
     await local.goto(host+'/mobile/index.html?profile=1#withdraw')
     await local.waitForSelector('.wd-code')
     const inspect = page => page.evaluate(async () => {
       await document.fonts.ready
-      const selectors=['.wd-header','.wd-tabs','.wd-accounts','.wd-bank-terms','.wd-balance','.wd-refresh','.wd-field','.wd-code,.wd-guest','.wd-submit']
+      const selectors=['.wd-header','.wd-tabs','.wd-accounts','.wd-bank-terms','.wd-balance','.wd-refresh','.wd-field','.wd-code','#wd-wallet-info','.wd-submit']
       const boxes=selectors.map(selector=>{
         const node=document.querySelector(selector)
         const {x,y,width,height}=node.getBoundingClientRect()
@@ -109,13 +110,14 @@ async function main() {
       assert.deepEqual(qr.labels.slice(1),['chuyển hết về tài khoản chính','Xác nhận'])
       await form.screenshot({path:shot('wifi-withdraw-'+width+'.png'),fullPage:true})
     }
-    await local.close()
+    await local.click('.wd-history')
+    await local.waitForSelector('.wr-results')
     await form.setViewportSize({width:360,height:800})
     await form.tap('[data-method="1"]')
     assert.ok(await form.locator('.wd-bank-terms').isHidden())
     await form.tap('[data-method="0"]')
     assert.ok(await form.locator('.wd-bank-terms').isVisible())
-    assert.match(await form.locator('.wd-guest').innerText(),/Không chuyển tiền thật/)
+    assert.match(await form.locator('#wd-wallet-info').innerText(),/Không chuyển tiền thật/)
     console.log('PASS local and QR withdrawal geometry, labels and bank guidance at 320 / 430 / 960')
     assert.equal(await form.locator('input').count(),1)
     assert.equal(await form.locator('.wd-balance span').first().textContent(),'876,543.00')
@@ -145,6 +147,8 @@ async function main() {
       await page.goto(walletURL)
       await page.waitForFunction(()=>document.querySelector('.wd-balance span')?.textContent==='150.25')
       await page.fill('.wd-field input','100')
+      assert.ok(await page.isDisabled('.wd-submit'))
+      await page.click('.wd-code')
       assert.ok(await page.isEnabled('.wd-submit'))
     }))
     await Promise.all(spenders.map(page=>page.evaluate(()=>document.querySelector('.wd-submit').click())))
@@ -153,9 +157,17 @@ async function main() {
       document.querySelector('.wr-code') || document.querySelector('.wd-balance span')?.textContent==='50.25')))
     assert.equal((await Promise.all(spenders.map(page=>page.locator('.wr-code').count()))).reduce((a,b)=>a+b),1)
     const activeForm=spenders.find(page=>page.url().endsWith('#withdraw'))
+    await local.waitForSelector('.wr-code')
+    const record=await local.locator('.wr-code').innerText()
+    const report=spenders.find(page=>page!==activeForm)
+    assert.equal(await report.locator('.wr-code').innerText(),record)
+    await report.reload()
+    await report.waitForSelector('.wr-code')
+    assert.equal(await report.locator('.wr-code').innerText(),record)
     await tool.fill('#amount','876543')
     await tool.click('#balance-form button')
     await activeForm.waitForFunction(()=>document.querySelector('.wd-balance span')?.textContent==='876,543.00')
+    if (await activeForm.getAttribute('.wd-code','aria-pressed')==='false') await activeForm.click('.wd-code')
     await activeForm.context().setOffline(true)
     await activeForm.waitForSelector('#wifi-wallet-status')
     assert.ok(await activeForm.isDisabled('.wd-submit'))
@@ -163,8 +175,18 @@ async function main() {
     await activeForm.locator('#wifi-wallet-status').waitFor({state:'detached'})
     assert.ok(await activeForm.isEnabled('.wd-submit'))
     const publicFields=await (await fetch(new URL('profile',homeURL))).json()
-    assert.deepEqual(Object.keys(publicFields).sort(),['balance','homeName','name','streaming','version'])
+    assert.deepEqual(Object.keys(publicFields).sort(),['balance','history','homeName','name','streaming','version'])
     assert.equal(publicFields.balance,876543)
+    await local.goBack()
+    await local.fill('[inputmode=numeric]','100')
+    await local.click('.wd-code')
+    await local.click('.wd-submit')
+    for (const page of [local,report]) await page.waitForFunction(()=>document.querySelectorAll('.wr-code').length===2)
+    assert.deepEqual(await report.locator('.wr-code').allTextContents(),await local.locator('.wr-code').allTextContents())
+    await local.close()
+    await tool.fill('#amount','876543')
+    await tool.click('#balance-form button')
+    console.log('PASS identical withdrawal references in both directions and after a reload')
     await peer.close()
     console.log('PASS two simultaneous phones share one balance, offline protection, reconnect, no private ledger fields')
     await phone.close()
@@ -214,7 +236,7 @@ async function main() {
     const wallet=await a.context().newPage()
     log(wallet,'withdrawal')
     await wallet.goto(walletURL)
-    await wallet.waitForSelector('.wd-guest')
+    await wallet.waitForSelector('.wd-code')
     const home=await a.context().newPage()
     log(home,'home')
     await home.goto(url+'mobile#hot')
@@ -222,8 +244,9 @@ async function main() {
     log(lobby,'lobby')
     await lobby.goto(url+'mobile#sexy')
     await wallet.fill('.wd-field input','100')
+    await wallet.tap('.wd-code')
     await wallet.tap('.wd-submit')
-    await wallet.waitForSelector('.wr-code')
+    await wallet.waitForFunction(()=>document.querySelectorAll('.wr-code').length===3)
     await a.waitForFunction(()=>document.querySelector('.mt-wallet span')?.textContent==='876,443.00')
     await home.waitForFunction(()=>document.querySelector('.member-balance strong')?.textContent==='876,443.00')
     await lobby.waitForFunction(()=>document.querySelector('.sexy-balance')?.textContent==='876,443.00')
@@ -232,8 +255,8 @@ async function main() {
     await wallet.goBack()
     await a.tap('[data-chip="5000"]')
     await a.tap('[data-zone="0"]')
-    await a.tap('[data-cmd="confirm"]')
     await a.locator('[data-zone="0"] .mt-stake').filter({hasText:'5,000'}).waitFor()
+    assert.ok(await a.isDisabled('[data-cmd="confirm"]'))
     await wallet.waitForFunction(()=>document.querySelector('.wd-balance span')?.textContent==='871,443.00')
     await home.waitForFunction(()=>document.querySelector('.member-balance strong')?.textContent==='871,443.00')
     await lobby.waitForFunction(()=>document.querySelector('.sexy-balance')?.textContent==='871,443.00')
@@ -242,6 +265,26 @@ async function main() {
     console.log('PASS shared publisher and viewer wallet for withdrawals and chip confirmations')
     assert.equal(await b.locator('[data-zone="0"] .mt-stake').textContent(),'')
     assert.equal(await tool.inputValue('#amount'),'871,443.00')
+    const fromHome=await a.context().newPage()
+    log(fromHome,'home live')
+    await fromHome.goto(homeURL)
+    await fromHome.tap('[data-action=sexy]')
+    await fromHome.tap('[data-table=baccarat-c07]')
+    const atTable=code=>fromHome.waitForFunction(id=>document.querySelector('.mt-info b')?.textContent.startsWith(id),code)
+    await atTable('C07')
+    assert.equal(await fromHome.locator('.mt-studio canvas').count(),0)
+    await fromHome.tap('[data-cmd=menu]')
+    await fromHome.tap('[data-source=tab]')
+    await atTable('C08')
+    await fromHome.waitForSelector('.mt-studio canvas')
+    await fromHome.tap('[data-cmd=menu]')
+    await fromHome.tap('[data-source=local]')
+    await atTable('C07')
+    assert.equal(await fromHome.locator('.mt-studio canvas').count(),0)
+    await fromHome.tap('.mt-return')
+    await fromHome.waitForSelector('.sexy-lobby')
+    await fromHome.close()
+    console.log('PASS home keeps the selected table, switches to Wi-Fi video and returns to that table')
     await a.screenshot({path:shot('wifi-phone.png')})
     await tool.evaluate(()=>{window.testColor='#1845d6'; window.testBoard(0)})
     for (const guest of guests) await guest.waitForFunction(()=>{
@@ -251,6 +294,69 @@ async function main() {
     await tool.waitForFunction(()=>document.querySelector('#amount').value==='881,443.00')
     await b.waitForFunction(()=>document.querySelector('.mt-wallet span')?.textContent==='881,443.00')
     console.log('PASS separate tickets, shared payout, live video and card reveal')
+    // Leave the publisher's long poll running, but lose video and ping
+    // requests for longer than the old 15 s lease. One phone also goes offline.
+    await tool.evaluate(()=>window.testBoard(35,16))
+    await Promise.all(guests.map(page=>page.waitForFunction(()=>!document.querySelector('[data-zone="1"]').disabled)))
+    await a.context().setOffline(true)
+    await a.waitForSelector('#wifi-wallet-status')
+    await tool.evaluate(()=>{
+      const original = window.fetch
+      window.lostPackets = new Set()
+      window.fetch = (path,...options)=>{
+        if (path === '/wifi/frame' || path === '/wifi/ping') {
+          window.lostPackets.add(path)
+          return Promise.reject(new TypeError('Temporary connection loss'))
+        }
+        return original(path,...options)
+      }
+      window.resumeVideo = ()=>{ window.fetch = original }
+    })
+    await b.waitForFunction(()=>document.querySelector('[data-zone="1"]').disabled)
+    await pause(14500)
+    assert.equal(a.url(),url)
+    assert.equal(await link.textContent(),url)
+    assert.equal(await tool.evaluate(()=>window.lostPackets.size),2)
+    await tool.evaluate(()=>{ window.resumeVideo(); window.testBoard(22,16) })
+    await a.context().setOffline(false)
+    await a.locator('#wifi-wallet-status').waitFor({state:'detached'})
+    await Promise.all(guests.map(page=>page.waitForFunction(()=>!document.querySelector('[data-zone="1"]').disabled)))
+    console.log('PASS lost frames and ping, stale board locked, phone reconnected with original QR')
+    for (const endpoint of ['next','profile','reply/*']) {
+      await tool.route('**/wifi/'+endpoint,route=>route.fulfill({status:503,body:''}),{times:1})
+    }
+    await a.tap('[data-chip="2000"]')
+    await a.tap('[data-zone="1"]')
+    await tool.waitForFunction(()=>document.querySelector('#amount').value==='879,443.00')
+    await a.waitForFunction(()=>document.querySelector('.mt-wallet span')?.textContent==='879,443.00' &&
+      !document.querySelector('[data-zone="1"]').disabled)
+    await tool.evaluate(()=>window.testBoard(0,16,true))
+    await a.waitForFunction(()=>document.querySelector('.mt-notice.win span:first-of-type')?.textContent==='Hòa' &&
+      document.querySelector('.mt-notice.win .mt-notice-amount')?.textContent==='+0.00' &&
+      document.querySelector('.mt-notice.win img:not([hidden])')?.naturalWidth > 0 &&
+      document.querySelector('.mt-wallet span')?.textContent==='881,443.00')
+    await a.locator('.mt-notice.win').screenshot({path:shot('wifi-tie.png')})
+    await tool.evaluate(()=>window.testBoard(0,16,true))
+    await b.waitForFunction(()=>document.querySelector('.mt-wallet span')?.textContent==='881,443.00')
+    assert.equal(await b.locator('.mt-notice.win').count(),0)
+    assert.equal(await tool.inputValue('#amount'),'881,443.00')
+    assert.equal(await link.textContent(),url)
+    console.log('PASS transient wallet errors, one tie refund, +0.00 only for the betting phone')
+    await tool.evaluate(()=>window.testBoard(20,17))
+    await a.waitForFunction(()=>!document.querySelector('[data-zone="2"]').disabled)
+    // The second tap arrives while the first confirmation is on the network.
+    await a.evaluate(()=>{
+      document.querySelector('[data-zone="0"]').click()
+      document.querySelector('[data-zone="2"]').click()
+    })
+    await tool.waitForFunction(()=>document.querySelector('#amount').value==='877,443.00')
+    await tool.evaluate(()=>window.testBoard(0,17,true))
+    await a.waitForFunction(()=>document.querySelector('.mt-notice.win span:first-of-type')?.textContent==='Thắng' &&
+      document.querySelector('.mt-notice.win .mt-notice-amount')?.textContent==='+16,000.00' &&
+      document.querySelector('.mt-wallet span')?.textContent==='897,443.00')
+    await a.locator('.mt-notice.win').screenshot({path:shot('wifi-tie-win.png')})
+    assert.equal(await tool.inputValue('#amount'),'897,443.00')
+    console.log('PASS QR pays a winning tie bet and returns the main stake in the same round')
     const openView = async id => {
       await tool.selectOption('#sexy-view',id)
       const [view] = await Promise.all([tool.waitForEvent('popup'),tool.click('#open-sexy')])
@@ -303,7 +409,7 @@ async function main() {
     await tool.evaluate(()=>{
       const delay=document.getElementById('delay')
       delay.value='1200'; delay.dispatchEvent(new Event('input'))
-      window.testBoard(10,16)
+      window.testBoard(10,18)
     })
     await pause(400)
     assert.ok(await a.isDisabled('[data-zone="0"]'))
@@ -382,7 +488,7 @@ async function main() {
         .getImageData(200,100,1,1).data[1]>160 && !document.querySelector('[data-zone="0"]').disabled)
       await fileGuest.click('[data-chip="2000"]')
       await fileGuest.click('[data-zone="0"]')
-      await fileGuest.click('[data-cmd="confirm"]')
+      await fileGuest.waitForFunction(()=>document.querySelector('[data-zone="0"] .mt-stake')?.textContent==='2,000')
       await fileGuest.waitForFunction(()=>document.querySelector('.mt-wallet span')?.textContent==='8,000.00')
       await fileGuest.click('[data-cmd=menu]')
       await fileGuest.click('.wifi-wallet a[href="mobile#withdraw"]')

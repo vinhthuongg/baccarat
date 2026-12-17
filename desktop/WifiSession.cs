@@ -47,7 +47,10 @@ internal static partial class BaccaratTool {
         // A long poll must never hold the stream's lifecycle lock.
         if (path == "/wifi/next") {
             WifiSession current;
-            lock (WifiLock) current = currentWifi;
+            lock (WifiLock) {
+                current = currentWifi;
+                if (current != null && current.Owner == key) current.Touch();
+            }
             if (current == null || current.Owner != key) Respond(stream,"409 Conflict","text/plain",null);
             else Respond(stream,"200 OK","text/plain; charset=utf-8",current.NextRequest());
             return;
@@ -70,8 +73,10 @@ internal static partial class BaccaratTool {
             } else if (path == "/wifi/stop") {
                 StopWifi();
             } else if (path == "/wifi/profile" && bytes > 0 && bytes <= 2048) {
+                active.Touch();
                 active.Profile = packet;
             } else if (path.StartsWith("/wifi/reply/",StringComparison.Ordinal) && bytes <= 2048) {
+                active.Touch();
                 active.Answer(path.Substring("/wifi/reply/".Length),packet);
             } else if (path == "/wifi/ping" || (path == "/wifi/frame" && bytes > 0)) {
                 active.Publish(packet);
@@ -90,6 +95,11 @@ internal static partial class BaccaratTool {
         public int Viewers;
         readonly byte[] local, mask;
         readonly Stopwatch lease = Stopwatch.StartNew();
+        readonly Stopwatch frameAge = new Stopwatch();
+        // Background browsers can defer timers for a minute. Only the
+        // authenticated publisher can keep its session alive, never a viewer.
+        const int PublisherTimeout = 90000;
+        public void Touch() { lease.Restart(); }
         readonly Timer expiry;
         readonly object gate = new object();
         public volatile byte[] Profile = Encoding.UTF8.GetBytes("null");
@@ -205,7 +215,7 @@ internal static partial class BaccaratTool {
             HostName = Listener.LocalEndpoint.ToString();
             expiry = new Timer(delegate {
                 lock (WifiLock) {
-                    if (currentWifi == this && lease.ElapsedMilliseconds > 15000) StopWifi();
+                    if (currentWifi == this && lease.ElapsedMilliseconds > PublisherTimeout) StopWifi();
                 }
             },null,2000,2000);
             new Thread(() => Accept(this)) {IsBackground=true}.Start();
@@ -244,10 +254,11 @@ internal static partial class BaccaratTool {
         }
 
         public void Publish(byte[] packet) {
-            lease.Restart();
+            Touch();
             if (packet.Length == 0) return;
             lock (gate) {
                 latest = packet;
+                frameAge.Restart();
                 version++;
                 Monitor.PulseAll(gate);
             }
@@ -264,13 +275,16 @@ internal static partial class BaccaratTool {
             try {
                 byte[] headers = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n");
                 stream.Write(headers,0,headers.Length);
-                long seen = 0;
+                // Start with the next frame. A cached countdown would give a
+                // rejoining phone extra time to bet on a closed round.
+                long seen;
+                lock (gate) seen = version;
                 while (Running) {
                     byte[] data;
                     lock (gate) {
                         if (Running && seen == version) Monitor.Wait(gate,1000);
                         if (!Running) break;
-                        data = seen == version ? null : latest;
+                        data = seen == version || frameAge.ElapsedMilliseconds > 2500 ? null : latest;
                         seen = version;
                     }
                     byte[] size = BitConverter.GetBytes(IPAddress.HostToNetworkOrder(data == null ? 0 : data.Length));

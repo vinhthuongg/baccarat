@@ -17,7 +17,7 @@ if errorlevel 1 (
     goto :done
 )
 
-echo [1/2] Đang kiểm thử và đóng gói V79-Mobile...
+echo [1/2] Đang đóng gói V79-Mobile...
 "%ps%" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File ".\v79-mobile\build.ps1"
 if errorlevel 1 (
     echo Không thể build V79-Mobile. Đã dừng trước khi tạo Baccarat.exe.
@@ -36,6 +36,8 @@ echo.
 echo Build thành công. Các tệp đã được cập nhật trong thư mục dist.
 echo   dist\V79-Mobile\index.html
 echo   dist\V79-Mobile.zip
+echo   dist\DOM-Bridge
+echo   dist\DOM-Bridge.zip
 echo   dist\Baccarat.exe
 
 :done

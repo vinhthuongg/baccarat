@@ -122,7 +122,8 @@ async function mobile(page, url, width) {
   const terms = page.locator('.wd-bank-terms')
   const confirm = page.locator('.withdraw-view').getByRole('button', { name: 'Xác nhận', exact: true })
   assert.ok(await terms.isVisible() && await confirm.isVisible())
-  assert.equal(await page.locator('.wd-caption').innerText(), 'Tài khoản mẫu')
+  assert.equal(await page.locator('.wd-caption').innerText(), 'Tài khoản')
+  assert.match(await page.locator('#wd-wallet-info').innerText(), /ví mô phỏng\. Không chuyển tiền thật\./)
   assert.equal(await terms.locator('.wd-tips').innerText(), [
     'Vui lòng nhập số tiền muốn rút', bankConversion,
     'CHÚ Ý: Thông tin ngân hàng vui lòng liên kết chính xác thì mới có thể rút tiền thành công',
@@ -140,7 +141,8 @@ async function mobile(page, url, width) {
     assert.ok(await checkMethods(), 'Method navigation should leave each label visible')
     await audit(page, name + 'empty-' + method, true)
     await click('.wd-add')
-    assert.equal(await page.locator('.wd-caption').innerText(), 'Ví mẫu')
+    assert.equal(await page.locator('.wd-caption').innerText(), 'Ví')
+    assert.ok(await page.locator('#wd-wallet-info').isVisible())
     await audit(page, name + 'card-' + method)
   }
   await click('[data-method="0"]')
@@ -216,7 +218,7 @@ async function wifi(page) {
     })
   }
   await page.route(origin + '/mobile/watch', route => route.fulfill({status:200,body:''}))
-  await page.route(origin + '/mobile/profile', route => route.fulfill({json:{version:1,name:'',homeName:'',balance:10000}}))
+  await page.route(origin + '/mobile/profile', route => route.fulfill({json:{version:1,history:0,name:'',homeName:'',balance:10000}}))
   await page.goto(origin + '/mobile/wifi-view.html')
   await page.locator('.mt-mode:visible').waitFor()
   await audit(page, 'wifi-wait')

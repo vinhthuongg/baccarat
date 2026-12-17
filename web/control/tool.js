@@ -112,7 +112,7 @@
 
   // One capture handle, one parser. Send public board data to each active player.
   // Subscribers never own or stop the source track.
-  function liveSource(stream) {
+  function liveSource({stream,board,disconnect}) {
     const subscribers = new Set();
     function deliver(listener) {
       const state = studioDom.frame;
@@ -132,7 +132,7 @@
       refresh();
     }
     window.addEventListener("studio-dom-change", broadcast);
-    studioDom.attach(stream.getVideoTracks()[0]);
+    studioDom.attach(board || stream.getVideoTracks()[0]);
     return {
       stream,
       feed(mobile) {
@@ -147,6 +147,7 @@
         subscribers.clear();
         window.removeEventListener("studio-dom-change", broadcast);
         studioDom.attach(null);
+        disconnect?.();
         stream.getTracks().forEach(track => track.stop());
       }
     };
@@ -185,7 +186,7 @@
     // Keep open home and lobby links valid when the stream starts.
     if (source) release();
     feedback = "";
-    source = next.stream ? liveSource(next.stream) : next;
+    source = next.stream ? liveSource(next) : next;
     wifi.start(source);
     next.stream?.getVideoTracks()[0].addEventListener("ended", () => {
       if (source?.stream !== next.stream) return;
@@ -195,7 +196,17 @@
     for (const view of viewers) sync(view);
     refresh();
   }
+  const tabs = connectTabSources(next=>{
+    ++revision;
+    choosing = false;
+    install(next);
+  },stream=>{
+    if (source?.stream !== stream) return;
+    feedback = "Đã kết thúc chia sẻ tab.";
+    stop();
+  });
   field("play").onclick = async () => {
+    tabs?.cancel();
     if (field("mode").value === "file") { field("video-file").click(); return; }
     const attempt = ++revision;
     choosing = true;
@@ -213,7 +224,7 @@
     if (file) install({file});
     event.target.value = "";
   };
-  field("stop").onclick = () => { feedback = "Đã dừng luồng."; stop(); };
+  field("stop").onclick = () => { tabs?.cancel(); feedback = "Đã dừng luồng."; stop(); };
   function openViewer(view) {
       if (!source || !view) return;
       feedback = "";

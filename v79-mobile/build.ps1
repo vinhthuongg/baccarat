@@ -5,6 +5,13 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
+# The Windows PowerShell launched by build.bat may not have Get-FileHash.
+function Get-BundleStreamHash([IO.Stream]$Stream) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($Stream)) }
+    finally { $sha.Dispose() }
+}
+
 # A previous build is disposable only if every file is still in its original ZIP.
 # Keep the entire folder for recovery if anyone added or changed a file.
 function Test-OriginalBundle($Directory, $Archive) {
@@ -18,10 +25,11 @@ function Test-OriginalBundle($Directory, $Archive) {
             $entry = $zip.GetEntry("V79-Mobile/$name")
             if (!$entry -or $entry.Length -ne $item.Length) { return $false }
             $stream = $entry.Open()
+            try { $expected = Get-BundleStreamHash $stream }
+            finally { $stream.Dispose() }
+            $stream = [IO.File]::OpenRead($item.FullName)
             try {
-                if ((Get-FileHash -InputStream $stream).Hash -ne (Get-FileHash -LiteralPath $item.FullName).Hash) {
-                    return $false
-                }
+                if ((Get-BundleStreamHash $stream) -ne $expected) { return $false }
             } finally { $stream.Dispose() }
         }
         return $true
@@ -74,9 +82,6 @@ $stage = (New-Item -ItemType Directory -Path (Join-Path $dist ('.mobile-' + [Gui
 $bundle = [IO.Directory]::CreateDirectory((Join-Path $stage 'V79-Mobile')).FullName
 Push-Location -LiteralPath $PSScriptRoot
 try {
-    & node --test --test-isolation=none tests/data.test.mjs tests/table.test.mjs
-    if ($LASTEXITCODE) { throw 'Failed catalog validation' }
-
     $entry = Join-Path $bundle 'app.js'
     $options = @('src/app.js','--bundle','--platform=browser','--target=es2020','--charset=utf8',"--outfile=$entry")
     if ($EsbuildPath) { & $EsbuildPath @options }

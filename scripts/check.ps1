@@ -89,6 +89,9 @@ function Test-Integration {
 
 Push-Location -LiteralPath $root
 try {
+    & node --test --test-isolation=none v79-mobile/tests/data.test.mjs
+    if ($LASTEXITCODE) { throw 'Failed catalog validation' }
+
     & .\v79-mobile\build.ps1 -OutputDirectory $output -EsbuildPath $EsbuildPath
     & .\desktop\build.ps1 -OutputDirectory $output
     Test-Packages

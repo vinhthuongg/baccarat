@@ -21,6 +21,8 @@
   <script defer src="desktop/wifi-ledger.js"></script>
   <script defer src="desktop/wifi-host.js"></script>
   <script defer src="desktop/mobile-controls.js"></script>
+  <script defer src="web/control/tab-list.js"></script>
+  <script defer src="web/control/tab-source.js"></script>
   <script defer src="web/control/tool.js?v=129"></script>
 </head>
 <body>
@@ -29,7 +31,7 @@
       <h2 id="profile-heading"><i aria-hidden="true">&#xE77B;</i>Hồ sơ mô phỏng</h2>
       <div class="body">
         <form id="home-name-form"><label for="home-name">Tên trang chủ V79</label>
-          <div class="row"><input id="home-name" maxlength="40" placeholder="V79 Mẫu" autocomplete="off">
+          <div class="row"><input id="home-name" maxlength="40" placeholder="Nhập tên hiển thị" autocomplete="off">
             <button><i aria-hidden="true">&#xE70F;</i>Lưu tên</button></div>
         </form>
         <form id="name-form"><label for="display-name">Tên hiển thị trên Sexy</label>
@@ -53,9 +55,31 @@
         <input type="range" id="delay" min="0" max="30000" step="10" value="0" autocomplete="off">
         <div class="buttons"><button id="play" class="primary"><i aria-hidden="true">&#xE768;</i>Phát luồng</button>
           <button id="stop" disabled><i aria-hidden="true">&#xE71A;</i>Dừng</button></div>
-        <p class="wifi-note">Người quét mã trên cùng mạng có thể xem hai tên, dùng chung ví mô phỏng và xem video khi đang phát.</p>
+        <p class="wifi-note">Người có liên kết cùng mạng có thể xem tên, lịch sử rút điểm, dùng chung ví mô phỏng và xem video đang phát.</p>
         <output id="stream-status" role="status"></output>
         <a href="DOM-Bridge.zip" download class="bridge-link">Tải tiện ích đồng bộ cho Chrome hoặc Edge</a>
+      </div>
+    </section>
+    <section id="tab-picker" aria-labelledby="tab-heading" hidden>
+      <header>
+        <h2 id="tab-heading"><i aria-hidden="true">&#xE8A7;</i>Tab trình duyệt</h2>
+        <span id="tab-count" role="status"></span>
+        <button type="button" id="tab-refresh"><i aria-hidden="true">&#xE72C;</i>Làm mới</button>
+      </header>
+      <div class="body">
+        <p id="tab-playing" hidden></p>
+        <div id="tab-tools" hidden>
+          <input type="search" id="tab-search" placeholder="Tìm tab, trang web hoặc mã bàn" aria-label="Tìm tab, trang web hoặc mã bàn" autocomplete="off">
+          <select id="tab-profile" aria-label="Lọc theo hồ sơ"><option value="">Tất cả hồ sơ</option></select>
+        </div>
+        <p id="tab-error" role="alert" hidden></p>
+        <p id="tab-empty" role="status">Đang tìm hồ sơ đã kết nối…</p>
+        <div id="tab-results" hidden></div>
+        <details id="tab-setup">
+          <summary>Kết nối thêm hồ sơ</summary>
+          <p>Dùng thư mục DOM-Bridge đi kèm hoặc giải nén tiện ích đã tải. Trong từng hồ sơ, mở trang quản lý tiện ích, bật chế độ dành cho nhà phát triển rồi tải thư mục này.</p>
+          <p>Mở <strong>Đồng bộ bàn Baccarat</strong> và chọn <strong>Kết nối hồ sơ</strong>. Tên tab và tên miền chỉ hiện trên máy này.</p>
+        </details>
       </div>
     </section>
     <section class="table-link" aria-labelledby="table-heading">
@@ -121,5 +145,20 @@
       </div>
     </section>
   </main>
+  <dialog id="tab-stage" aria-labelledby="tab-stage-heading" aria-describedby="tab-prompt">
+    <h2 id="tab-stage-heading">Chia sẻ tab</h2>
+    <div class="body">
+      <p id="tab-origin"></p>
+      <strong id="tab-title"></strong>
+      <p id="tab-host"></p>
+      <video id="tab-video" autoplay muted playsinline disablepictureinpicture aria-label="Hình từ tab đã chọn" hidden></video>
+      <p id="tab-table" role="status" hidden></p>
+      <p id="tab-prompt" role="status"></p>
+      <div class="tab-actions">
+        <button type="button" id="tab-cancel" autofocus>Hủy</button>
+        <button type="button" id="tab-accept" hidden><i aria-hidden="true">&#xE768;</i>Phát luồng</button>
+      </div>
+    </div>
+  </dialog>
 </body>
 </html>
