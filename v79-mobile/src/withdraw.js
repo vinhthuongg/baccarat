@@ -81,7 +81,7 @@ function accountSection(method, count, index) {
     <button class="wd-add" aria-label="Thêm ${method.icon === 'bank' ? 'thẻ' : 'ví'} mẫu" ${count >= method.limit ? 'hidden' : ''}></button>`
 }
 
-const markHint = 'Chạm để mô phỏng'
+const markHint = 'Mật khẩu rút tiền'
 
 export function withdrawalPreview() {
   return `<section class="withdraw-view" aria-labelledby="wd-heading">
@@ -111,7 +111,6 @@ export function withdrawalPreview() {
         <span>Mật khẩu rút tiền</span>
         <span aria-hidden="true">${markHint}</span>
       </button>
-      <p id="wd-wallet-info">Chỉ trừ điểm trong ví mô phỏng. Không chuyển tiền thật.</p>
       <button class="wd-submit" aria-describedby="wd-wallet-info" disabled>Xác nhận</button>
     </div>
   </section>`
